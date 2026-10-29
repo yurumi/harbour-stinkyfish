@@ -41,3 +41,39 @@ def test_children_of_returns_all_child_types_in_position_order(tmp_path):
         (12, 7, 0, 'NOTE', 'First', 1),
         (11, 7, 1, 'TODO', 'Second', 0),
     ]
+
+
+def test_create_note_appends_and_is_retrievable(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            'CREATE TABLE NodeMetaData ('
+            'id INTEGER PRIMARY KEY, '
+            'parentId INTEGER, '
+            'position INTEGER, '
+            'type TEXT, '
+            'title TEXT, '
+            'description TEXT, '
+            'priority INTEGER, '
+            'due_date DATETIME, '
+            'mode INTEGER)'
+        )
+        connection.execute('CREATE TABLE NodeDataNote (refId INTEGER NOT NULL)')
+        connection.execute(
+            'INSERT INTO NodeMetaData '
+            '(id, parentId, position, type, title, description, priority, due_date, mode) '
+            'VALUES (11, 7, 0, ?, ?, ?, 0, ?, 0)',
+            ('TODO', 'Existing', '', ''),
+        )
+
+    store = NodeStore(database_path)
+    note_id = store.create_note(7, 'New note', 'Note description')
+    children = store.children_of(7)
+
+    assert [
+        (node['id'], node['position'], node['type'], node['title'], node['description'])
+        for node in children
+    ] == [
+        (11, 0, 'TODO', 'Existing', ''),
+        (note_id, 1, 'NOTE', 'New note', 'Note description'),
+    ]

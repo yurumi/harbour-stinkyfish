@@ -37,3 +37,31 @@ class NodeStore:
             connection.close()
 
         return [dict(row) for row in rows]
+
+    def create_note(self, parent_id, title, description):
+        if not self.database_path.is_file():
+            raise FileNotFoundError(f'Node database does not exist: {self.database_path}')
+
+        connection = sqlite3.connect(str(self.database_path))
+        try:
+            with connection:
+                position = connection.execute(
+                    'SELECT COALESCE(MAX(position), -1) + 1 '
+                    'FROM NodeMetaData WHERE parentId = ?',
+                    (parent_id,),
+                ).fetchone()[0]
+                cursor = connection.execute(
+                    'INSERT INTO NodeMetaData '
+                    '(parentId, position, type, title, description, priority, due_date, mode) '
+                    'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                    (parent_id, position, 'NOTE', title, description, 0, '', 0),
+                )
+                node_id = cursor.lastrowid
+                connection.execute(
+                    'INSERT INTO NodeDataNote (refId) VALUES (?)',
+                    (node_id,),
+                )
+        finally:
+            connection.close()
+
+        return node_id
