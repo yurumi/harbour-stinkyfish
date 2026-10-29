@@ -50,3 +50,7 @@ DISTFILES += \
     qml/pages/AddItemPage.qml \
     qml/pages/SettingsPage.qml
 
+# Install the Python backend beside the QML assets.
+python_backend.files = python/harbour_stinkyfish
+python_backend.path = /usr/share/$${TARGET}/python
+INSTALLS += python_backend

@@ -1,0 +1,51 @@
+"""Python entry points exposed to QML through PyOtherSide."""
+
+import os
+from pathlib import Path
+import sqlite3
+
+from harbour_stinkyfish.node_store import NodeStore
+
+
+DATA_HOME = Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share')))
+DATABASE_PATH = (
+    DATA_HOME
+    / 'harbour-stinkyfish'
+    / 'harbour-stinkyfish'
+    / 'data'
+    / 'stinkyfish.sqlite'
+)
+node_store = NodeStore(DATABASE_PATH)
+
+
+def children_of(parent_id):
+    """Return direct child nodes for QML."""
+    return node_store.children_of(parent_id)
+
+
+def read_python_database_sample():
+    """Read one node from the Python-owned database without writing."""
+    if not DATABASE_PATH.is_file():
+        raise FileNotFoundError(f'Python-owned database does not exist: {DATABASE_PATH}')
+
+    connection_uri = f'{DATABASE_PATH.resolve().as_uri()}?mode=ro'
+    connection = sqlite3.connect(connection_uri, uri=True)
+    try:
+        row = connection.execute(
+            'SELECT id, type, title FROM NodeMetaData ORDER BY id LIMIT 1'
+        ).fetchone()
+    finally:
+        connection.close()
+
+    if row is None:
+        return {'database_found': True, 'sample_node': None}
+
+    return {
+        'database_found': True,
+        'sample_node': {'id': row[0], 'type': row[1], 'title': row[2]},
+    }
+
+
+def ping():
+    """Return a fixed marker to verify the Python/QML bridge."""
+    return 'python-ready'

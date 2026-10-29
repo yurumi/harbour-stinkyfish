@@ -30,3 +30,7 @@
 *.exe
 *.out
 *.app
+
+# Python development environment
+.venv/
+/python/tests/__pycache__/
