@@ -15,8 +15,21 @@ ContextMenu {
     MenuItem {
         text: "Edit"
         onClicked: {
-            pageStack.push(Qt.resolvedUrl("../pages/AddItemPage.qml"),
-                           { "nodeId": baseNode.nodeId })
+            pageStack.push(Qt.resolvedUrl('../pages/AddItemPage.qml'), {
+                'nodeId': baseNode.nodeId,
+                'nodeData': {
+                    'id': baseNode.nodeId,
+                    'parent_id': baseNode.parentNodeId,
+                    'position': baseNode.position,
+                    'type': baseNode.type,
+                    'title': baseNode.title,
+                    'description': baseNode.description,
+                    'priority': baseNode.priority,
+                    'due_date': baseNode.due_date,
+                    'mode': baseNode.mode
+                },
+                'parentPage': nodePage
+            })
         }
     }
     MenuItem {

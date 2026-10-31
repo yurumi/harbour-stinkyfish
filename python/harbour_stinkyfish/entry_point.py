@@ -23,14 +23,24 @@ def children_of(parent_id):
     return node_store.children_of(parent_id)
 
 
-def create_note(parent_id, title, description):
+def create_note(parent_id, title, description, priority=0):
     """Create a NOTE node and return its ID to QML."""
-    return node_store.create_note(parent_id, title, description)
+    try:
+        node_id = node_store.create_note(parent_id, title, description, priority)
+    except Exception as error:
+        return {'success': False, 'error': str(error)}
+
+    return {'success': True, 'node_id': node_id}
 
 
-def update_note(node_id, title, description):
+def update_note(node_id, title, description, priority=None):
     """Update a NOTE node's title and description from QML."""
-    return node_store.update_note(node_id, title, description)
+    try:
+        node_store.update_note(node_id, title, description, priority)
+    except Exception as error:
+        return {'success': False, 'error': str(error)}
+
+    return {'success': True}
 
 
 def read_python_database_sample():

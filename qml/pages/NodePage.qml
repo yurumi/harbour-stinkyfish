@@ -191,7 +191,10 @@ Page {
             MenuItem {
                 text: qsTr("Add item")
                 /* onClicked: pageStack.push(Qt.resolvedUrl("AddItemPage.qml"), {'parentNodeId': parentId, 'parentPage': nodePage}) */
-                onClicked: pageStack.push(Qt.resolvedUrl("AddItemPage.qml"), {'parentNodeId': parentNodeId})
+                onClicked: pageStack.push(Qt.resolvedUrl('AddItemPage.qml'), {
+                    'parentNodeId': parentNodeId,
+                    'parentPage': nodePage
+                })
             }
         }
 

@@ -78,7 +78,7 @@ class NodeStore:
 
         return [dict(row) for row in rows]
 
-    def create_note(self, parent_id, title, description):
+    def create_note(self, parent_id, title, description, priority=0):
         if not self.database_path.is_file():
             raise FileNotFoundError(f'Node database does not exist: {self.database_path}')
 
@@ -94,7 +94,7 @@ class NodeStore:
                     'INSERT INTO NodeMetaData '
                     '(parentId, position, type, title, description, priority, due_date, mode) '
                     'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                    (parent_id, position, 'NOTE', title, description, 0, '', 0),
+                    (parent_id, position, 'NOTE', title, description, priority, '', 0),
                 )
                 node_id = cursor.lastrowid
                 connection.execute(
@@ -106,18 +106,25 @@ class NodeStore:
 
         return node_id
 
-    def update_note(self, node_id, title, description):
+    def update_note(self, node_id, title, description, priority=None):
         if not self.database_path.is_file():
             raise FileNotFoundError(f'Node database does not exist: {self.database_path}')
 
         connection = sqlite3.connect(str(self.database_path))
         try:
             with connection:
-                cursor = connection.execute(
-                    'UPDATE NodeMetaData SET title = ?, description = ? '
-                    'WHERE id = ? AND type = ?',
-                    (title, description, node_id, 'NOTE'),
-                )
+                if priority is None:
+                    cursor = connection.execute(
+                        'UPDATE NodeMetaData SET title = ?, description = ? '
+                        'WHERE id = ? AND type = ?',
+                        (title, description, node_id, 'NOTE'),
+                    )
+                else:
+                    cursor = connection.execute(
+                        'UPDATE NodeMetaData SET title = ?, description = ?, priority = ? '
+                        'WHERE id = ? AND type = ?',
+                        (title, description, priority, node_id, 'NOTE'),
+                    )
                 if cursor.rowcount != 1:
                     raise ValueError(f'NOTE node does not exist: {node_id}')
         finally:

@@ -53,12 +53,23 @@ ApplicationWindow
         _callPython('children_of', [parentId], callback)
     }
 
-    function createNote(parentId, title, description, callback) {
-        _callPython('create_note', [parentId, title, description], callback)
+    function createNote(parentId, title, description, priority) {
+        return _callPythonSync('create_note', [parentId, title, description, priority])
     }
 
-    function updateNote(nodeId, title, description, callback) {
-        _callPython('update_note', [nodeId, title, description], callback)
+    function updateNote(nodeId, title, description, priority) {
+        return _callPythonSync('update_note', [nodeId, title, description, priority])
+    }
+
+    function _callPythonSync(methodName, args) {
+        if (!pythonBackendReady) {
+            return {'success': false, 'error': 'Python backend is not ready'}
+        }
+
+        return pythonBridge.call_sync(
+            'harbour_stinkyfish.entry_point.' + methodName,
+            args
+        )
     }
 
     states: [

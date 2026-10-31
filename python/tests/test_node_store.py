@@ -104,15 +104,15 @@ def test_update_note_changes_content_without_moving_it(tmp_path):
 
     store = NodeStore(database_path)
     note_id = store.create_note(7, 'Original title', 'Original description')
-    store.update_note(note_id, 'Updated title', 'Updated description')
+    store.update_note(note_id, 'Updated title', 'Updated description', priority=3)
     children = store.children_of(7)
 
     assert [
-        (node['id'], node['parent_id'], node['position'], node['title'], node['description'])
+        (node['id'], node['parent_id'], node['position'], node['title'], node['description'], node['priority'])
         for node in children
     ] == [
-        (11, 7, 0, 'Existing', ''),
-        (note_id, 7, 1, 'Updated title', 'Updated description'),
+        (11, 7, 0, 'Existing', '', 0),
+        (note_id, 7, 1, 'Updated title', 'Updated description', 3),
     ]
 
 
@@ -120,14 +120,14 @@ def test_new_database_supports_creating_the_first_note(tmp_path):
     database_path = tmp_path / 'new-nodes.sqlite'
     store = NodeStore(database_path)
 
-    note_id = store.create_note(0, 'First note', 'First description')
+    note_id = store.create_note(0, 'First note', 'First description', priority=3)
     children = store.children_of(0)
 
     assert [
-        (node['id'], node['position'], node['type'], node['title'], node['description'])
+        (node['id'], node['position'], node['type'], node['title'], node['description'], node['priority'])
         for node in children
     ] == [
-        (note_id, 0, 'NOTE', 'First note', 'First description'),
+        (note_id, 0, 'NOTE', 'First note', 'First description', 3),
     ]
 
 

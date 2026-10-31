@@ -1,110 +1,73 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 
-import "../js/Database.js" as Database
-import "../delegates"
-
 Dialog {
     id: addDialog
-    state: "CREATE"
+    state: 'CREATE'
 
-    /* property var parentPage */
+    property var parentPage: null
+    property var nodeData: null
     property int nodeId: -1
     property int parentNodeId: -1
-    property int position: -1
-    property alias nodeType: nodeTypeCombo.value
-
-    property var dynamicComponent
-    property var dynamicObject: null
 
     canAccept: titleField.text.length > 0
 
     states: [
         State {
-            name: "CREATE"
-            PropertyChanges { target: nodeTypeCombo; enabled: true }
-            StateChangeScript{ script: console.log("CREATE MODE") }
+            name: 'CREATE'
         },
         State {
-            name: "EDIT"
-            PropertyChanges { target: nodeTypeCombo; enabled: false }
-            StateChangeScript{ script: console.log("EDIT MODE") }
+            name: 'EDIT'
         }
     ]
 
+    function _loadNodeData() {
+        if (!nodeData || nodeData.type !== 'NOTE') {
+            return
+        }
 
-    function createDynamicObject(){
-        dynamicObject = dynamicComponent.createObject(addComponentsColumn)
+        state = 'EDIT'
+        nodeId = nodeData.id
+        parentNodeId = nodeData.parent_id
+        titleField.text = nodeData.title
+        descriptionField.text = nodeData.description
+        priorityCombo.currentIndex = nodeData.priority
     }
 
-    function acceptNode(){
-        if(position == -1){
-            position = Database.getNumChildren(parentNodeId)
+    onNodeIdChanged: _loadNodeData()
+    onNodeDataChanged: _loadNodeData()
+
+    function acceptNode() {
+        var result
+        if (state === 'EDIT') {
+            result = appWindow.updateNote(
+                nodeId,
+                titleField.text,
+                descriptionField.text,
+                priorityCombo.currentIndex
+            )
+        } else {
+            result = appWindow.createNote(
+                parentNodeId,
+                titleField.text,
+                descriptionField.text,
+                priorityCombo.currentIndex
+            )
         }
 
-        var data = { 'parentId': parentNodeId,
-                     'position': position,
-                     'type': nodeType,
-                     'title': titleField.text,
-                     'description': descriptionField.text,
-                     'priority': priorityCombo.currentIndex,
-                     'due_date': "",
-                     'mode': 0
-                   };
-
-        if(nodeType === Database.nodeTypeNOTE){
-        }
-        else if(nodeType === Database.nodeTypeTODO){
-            data.status = dynamicObject.status;
-            data.mode = dynamicObject.mode;
+        if (!result || result.success !== true) {
+            console.log('[Python note save failed]: ' + (result && result.error ? result.error : 'Unknown error'))
+            return false
         }
 
-        if(state === "EDIT"){
-            data["id"] = nodeId
-            Database.updateNode(data);
-        }else{
-            nodeId = Database.createNode(data);
+        if (state === 'CREATE') {
+            nodeId = result.node_id
         }
+
+        return true
     }
 
     onAccepted: acceptNode()
-
-    onNodeIdChanged: {
-        state = "EDIT"
-        nodeTypeCombo.enabled = false
-        var node = Database.getMetaNode(nodeId)
-        parentNodeId = node.parentId
-        position = node.position
-        nodeType = node.type
-        titleField.text = node.title
-        descriptionField.text = node.description
-        priorityCombo.currentIndex = node.priority
-    }
-
-    onNodeTypeChanged: {
-        if(dynamicObject != null){
-            dynamicObject.destroy()
-        }
-
-        if(nodeType === Database.nodeTypeTODO){
-            dynamicComponent = Qt.createComponent("../delegates/NodeTodoEditDelegate.qml")
-            if (dynamicComponent.status == Component.Ready)
-                createDynamicObject();
-            else
-                dynamicComponent.statusChanged.connect(createDynamicObject);
-        }
-
-        if(state === "EDIT"){
-            var metaNode = Database.getMetaNode(nodeId)
-
-            if(nodeType === Database.nodeTypeTODO){
-                var customData = Database.getNodeDataTodo(nodeId)
-                dynamicObject.status = customData.rows.item(0).status
-                dynamicObject.mode = metaNode.mode
-            }
-        }
-    }
-
 
     SilicaFlickable {
         anchors.fill: parent
@@ -117,98 +80,57 @@ Dialog {
             spacing: Theme.paddingLarge
 
             DialogHeader {
-                acceptText: "Save"
+                acceptText: 'Save'
+                title: state === 'EDIT' ? 'Edit note' : 'New note'
             }
 
             Row {
                 width: parent.width
-                ComboBox {
-                    id: nodeTypeCombo
-                    label: "Type"
-                    width: parent.width / 2
-
-                    menu: ContextMenu {
-                        MenuItem { text: Database.nodeTypeNOTE }
-                        MenuItem { text: Database.nodeTypeTODO }
-                        /* MenuItem { text: Database.nodeTypeCALC } */
-                    }
-                }
-
-                Button {
-                    id: addSiblingButton
-                    text: "Save + Add Sibling"
-
-                    onClicked: {
-                        acceptNode()
-                        pageStack.replace(Qt.resolvedUrl("AddItemPage.qml"), {'parentNodeId': parentNodeId})
-                    }
-                }
-            }
-
-            Row {
-                width: parent.width
-
                 ComboBox {
                     id: priorityCombo
                     width: parent.width / 2
-                    label: "Priority"
+                    label: 'Priority'
+                    currentIndex: 0
 
                     menu: ContextMenu {
-                        MenuItem { text: "NO" }
-                        MenuItem { text: "LOW" }
-                        MenuItem { text: "MEDIUM" }
-                        MenuItem { text: "HIGH" }
+                        MenuItem { text: 'NO' }
+                        MenuItem { text: 'LOW' }
+                        MenuItem { text: 'MEDIUM' }
+                        MenuItem { text: 'HIGH' }
                     }
                 }
+
                 Button {
-                    id: addChildButton
-                    text: "Save + Add Child"
-                    width: addSiblingButton.width
-
+                    text: 'Save + Add Sibling'
+                    enabled: canAccept
                     onClicked: {
-                        acceptNode()
-                        console.log("id:", nodeId, "parentId:", parentNodeId)
-                        pageStack.replace(Qt.resolvedUrl("AddItemPage.qml"), {'parentNodeId': nodeId})
+                        if (acceptNode()) {
+                            pageStack.replace(Qt.resolvedUrl('AddItemPage.qml'), {
+                                'parentNodeId': parentNodeId,
+                                'parentPage': parentPage
+                            })
+                        }
                     }
-                }
-
-            }
-
-            Button {
-                id: button
-                text: "Choose a date"
-
-                onClicked: {
-                    var dialog = pageStack.push(pickerComponent, {
-                        date: new Date()
-                    })
-                    dialog.accepted.connect(function() {
-                        button.text = "You chose: " + dialog.dateText
-                    })
-                }
-
-                Component {
-                    id: pickerComponent
-                    DatePickerDialog {}
                 }
             }
 
             TextField {
                 id: titleField
                 width: parent.width
-                placeholderText: "Node title"
-                label: "Title"
-                focus: addDialog.state === "CREATE"
+                placeholderText: 'Node title'
+                label: 'Title'
+                focus: addDialog.state === 'CREATE'
                 EnterKey.enabled: text.length > 0
-                EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                EnterKey.iconSource: 'image://theme/icon-m-enter-next'
                 EnterKey.onClicked: descriptionField.focus = true
             }
             TextField {
                 id: descriptionField
                 width: parent.width
-                placeholderText: "Node description"
-                label: "Description"
+                placeholderText: 'Node description'
+                label: 'Description'
             }
+
         }// Column
     }// Flickable
 }// Page
