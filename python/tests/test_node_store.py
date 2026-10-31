@@ -114,3 +114,61 @@ def test_update_note_changes_content_without_moving_it(tmp_path):
         (11, 7, 0, 'Existing', ''),
         (note_id, 7, 1, 'Updated title', 'Updated description'),
     ]
+
+
+def test_new_database_supports_creating_the_first_note(tmp_path):
+    database_path = tmp_path / 'new-nodes.sqlite'
+    store = NodeStore(database_path)
+
+    note_id = store.create_note(0, 'First note', 'First description')
+    children = store.children_of(0)
+
+    assert [
+        (node['id'], node['position'], node['type'], node['title'], node['description'])
+        for node in children
+    ] == [
+        (note_id, 0, 'NOTE', 'First note', 'First description'),
+    ]
+
+
+def test_existing_database_keeps_note_and_todo_data(tmp_path):
+    database_path = tmp_path / 'existing-nodes.sqlite'
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            'CREATE TABLE NodeMetaData ('
+            'id INTEGER PRIMARY KEY, '
+            'parentId INTEGER, '
+            'position INTEGER, '
+            'type TEXT, '
+            'title TEXT, '
+            'description TEXT, '
+            'priority INTEGER, '
+            'due_date DATETIME, '
+            'mode INTEGER)'
+        )
+        connection.execute('CREATE TABLE NodeDataNote (refId INTEGER NOT NULL)')
+        connection.execute('CREATE TABLE NodeDataTodo (refId INTEGER NOT NULL, status INTEGER)')
+        connection.executemany(
+            'INSERT INTO NodeMetaData '
+            '(id, parentId, position, type, title, description, priority, due_date, mode) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [
+                (11, 7, 0, 'NOTE', 'Existing note', 'Keep me', 0, '', 0),
+                (12, 7, 1, 'TODO', 'Existing todo', '', 0, '', 0),
+            ],
+        )
+        connection.execute('INSERT INTO NodeDataNote (refId) VALUES (11)')
+        connection.execute('INSERT INTO NodeDataTodo (refId, status) VALUES (12, 3)')
+
+    store = NodeStore(database_path)
+    children = store.children_of(7)
+    with sqlite3.connect(database_path) as connection:
+        note_data = connection.execute('SELECT refId FROM NodeDataNote').fetchall()
+        todo_data = connection.execute('SELECT refId, status FROM NodeDataTodo').fetchall()
+
+    assert [(node['id'], node['type'], node['title']) for node in children] == [
+        (11, 'NOTE', 'Existing note'),
+        (12, 'TODO', 'Existing todo'),
+    ]
+    assert note_data == [(11,)]
+    assert todo_data == [(12, 3)]

@@ -7,6 +7,46 @@ from pathlib import Path
 class NodeStore:
     def __init__(self, database_path):
         self.database_path = Path(database_path)
+        if not self.database_path.is_file():
+            self._initialize_database()
+
+    def _initialize_database(self):
+        self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        connection = sqlite3.connect(str(self.database_path))
+        try:
+            with connection:
+                connection.execute(
+                    'CREATE TABLE IF NOT EXISTS NodeMetaData ('
+                    'id INTEGER PRIMARY KEY, '
+                    'parentId INTEGER, '
+                    'position INTEGER, '
+                    'type TEXT, '
+                    'title TEXT, '
+                    'description TEXT, '
+                    'priority INTEGER, '
+                    'due_date DATETIME, '
+                    'mode INTEGER)'
+                )
+                connection.execute(
+                    'CREATE TABLE IF NOT EXISTS NodeDataNote ('
+                    'refId INTEGER NOT NULL, '
+                    'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
+                )
+                connection.execute(
+                    'CREATE TABLE IF NOT EXISTS NodeDataTodo ('
+                    'refId INTEGER NOT NULL, '
+                    'status INTEGER, '
+                    'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
+                )
+                connection.execute(
+                    'CREATE TABLE IF NOT EXISTS NodeDataCalc ('
+                    'refId INTEGER NOT NULL, '
+                    'operator TEXT, '
+                    'value TEXT, '
+                    'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
+                )
+        finally:
+            connection.close()
 
     def children_of(self, parent_id):
         if not self.database_path.is_file():
