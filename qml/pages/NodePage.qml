@@ -11,6 +11,7 @@ Page {
 
     property int parentNodeId: -1
     property var appState: appWindow.state
+    property int viewRequestId: 0
 
     onAppStateChanged: {
         if(appState === 'SELECT'){
@@ -86,91 +87,58 @@ Page {
         for(var i=0; i<delegateColumn.children.length; ++i){
             delegateColumn.children[i].destroy()
         }
-        createView()
-        if(!clearSelection){
-            for(var i=0; i<selectedNodeIds.length; ++i){
-                for(var k=0; k<delegateColumn.children.length; ++k){
-                    if(delegateColumn.children[k].nodeId == selectedNodeIds[i]){
-                        delegateColumn.children[k].select()
+        createView(function () {
+            if(!clearSelection){
+                for(var i=0; i<selectedNodeIds.length; ++i){
+                    for(var k=0; k<delegateColumn.children.length; ++k){
+                        if(delegateColumn.children[k].nodeId == selectedNodeIds[i]){
+                            delegateColumn.children[k].select()
+                        }
                     }
                 }
             }
-        }
+        })
     }
 
-    function createView()
+    function createView(onCompleted)
     {
-        var childNodes = Database.getChildNodes(parentNodeId)
-
-        for(var i=0; i<childNodes.rows.length; i++){
-            var childNode = childNodes.rows[i]
-            var component
-            var node
-            var data
-
-            if(childNode.type === Database.nodeTypeNOTE){
-                component = Qt.createComponent("../delegates/NodeNoteDelegate.qml")
-                node = component.createObject(delegateColumn,
-                                              {"nodeId": childNode.id,
-                                               "parentNodeId": childNode.parentId,
-                                               "position": childNode.position,
-                                               "type": childNode.type,
-                                               "title": childNode.title,
-
-                                               "description": childNode.description,
-                                               "priority": childNode.priority,
-                                               "due_date": childNode.due_date,
-                                               "mode": 0,
-                                               "numChildren": Database.getNumChildren(childNodes.rows[i].id)
-                                              })
-            }
-            else if(childNode.type === Database.nodeTypeTODO){
-                // type specific data
-                data = Database.getNodeDataTodo(childNode.id)
-
-                component = Qt.createComponent("../delegates/NodeTodoDelegate.qml")
-                node = component.createObject(delegateColumn,
-                                              {"nodeId": childNode.id,
-                                               "parentNodeId": childNode.parentId,
-                                               "position": childNode.position,
-                                               "type": childNode.type,
-                                               "title": childNode.title,
-                                               "description": childNode.description,
-                                               "priority": childNode.priority,
-                                               "due_date": childNode.due_date,
-                                               "mode": childNode.mode,
-                                               "numChildren": Database.getNumChildren(childNodes.rows[i].id),
-                                               "status": data.rows[0].status
-                                              })
-            }
-            else if(childNodes.rows[i].type === Database.nodeTypeCALC){
-                // type specific data
-                data = Database.getNodeDataCalc(childNode.id)
-
-                component = Qt.createComponent("../delegates/NodeCalcDelegate.qml")
-                node = component.createObject(delegateColumn,
-                                              {"nodeId": childNode.id,
-                                               "parentNodeId": childNode.parentId,
-                                               "position": childNode.position,
-                                               "type": childNode.type,
-                                               "title": childNode.title,
-                                               "description": childNode.description,
-                                               "priority": childNode.priority,
-                                               "due_date": childNode.due_date,
-                                               "mode": 0,
-                                               "numChildren": Database.getNumChildren(childNodes.rows[i].id),
-                                               "operator": "+",//data.rows[0].operator,
-                                               "value": "33.3"//data.rows[0].value
-                                              })
+        var requestId = ++viewRequestId
+        appWindow.childrenOf(parentNodeId, function (childNodes) {
+            if (requestId !== viewRequestId) {
+                return
             }
 
-            if (node == null) {
-                // Error Handling
-                console.log("Error creating object");
-            }else{
-                node.update();
+            for(var i=0; i<childNodes.length; i++){
+                var childNode = childNodes[i]
+                if(childNode.type !== Database.nodeTypeNOTE){
+                    continue
+                }
+
+                var component = Qt.createComponent('../delegates/NodeNoteDelegate.qml')
+                var node = component.createObject(delegateColumn,
+                                                  {'nodeId': childNode.id,
+                                                   'parentNodeId': childNode.parent_id,
+                                                   'position': childNode.position,
+                                                   'type': childNode.type,
+                                                   'title': childNode.title,
+                                                   'description': childNode.description,
+                                                   'priority': childNode.priority,
+                                                   'due_date': childNode.due_date,
+                                                   'mode': childNode.mode,
+                                                   'numChildren': childNode.num_children
+                                                  })
+
+                if (node == null) {
+                    console.log('Error creating object')
+                } else {
+                    node.update()
+                }
             }
-        }// for
+
+            if (onCompleted) {
+                onCompleted()
+            }
+        })
     }
 
     Component.onCompleted: {

@@ -6,6 +6,7 @@ ContextMenu {
 
     MenuItem {
         text: "Selection Mode"
+        enabled: false
         onClicked: {
             appWindow.state = "SELECT"
             toggleSelection()
@@ -20,6 +21,7 @@ ContextMenu {
     }
     MenuItem {
         text: "Delete"
+        enabled: false
         onClicked: {
             listItem.showDeleteRemorseItem()
         }

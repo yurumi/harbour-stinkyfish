@@ -22,10 +22,10 @@ BaseNode {
         }
 
         onClicked: {
-            if(appWindow.state === "SELECT"){
+            if(appWindow.state === 'SELECT'){
                 toggleSelection()
             }
-            else{
+            else if(nodePage.parentNodeId > 0){
                 enterNode(baseNode.nodeId)
             }
         }
