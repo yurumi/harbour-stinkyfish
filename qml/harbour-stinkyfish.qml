@@ -18,6 +18,48 @@ ApplicationWindow
     _defaultPageOrientations: Orientation.Portrait
 
     property int cutNodesParentId: -1
+    property bool pythonBackendReady: false
+    property var pendingPythonCalls: []
+
+    function _callPython(methodName, args, callback) {
+        var call = {
+            'methodName': methodName,
+            'args': args,
+            'callback': callback
+        }
+
+        if (pythonBackendReady) {
+            _dispatchPythonCall(call)
+        } else {
+            pendingPythonCalls.push(call)
+        }
+    }
+
+    function _dispatchPythonCall(call) {
+        pythonBridge.call(
+            'harbour_stinkyfish.entry_point.' + call.methodName,
+            call.args,
+            call.callback
+        )
+    }
+
+    function _flushPendingPythonCalls() {
+        while (pendingPythonCalls.length > 0) {
+            _dispatchPythonCall(pendingPythonCalls.shift())
+        }
+    }
+
+    function childrenOf(parentId, callback) {
+        _callPython('children_of', [parentId], callback)
+    }
+
+    function createNote(parentId, title, description, callback) {
+        _callPython('create_note', [parentId, title, description], callback)
+    }
+
+    function updateNote(nodeId, title, description, callback) {
+        _callPython('update_note', [nodeId, title, description], callback)
+    }
 
     states: [
         State {
@@ -52,7 +94,9 @@ ApplicationWindow
         Component.onCompleted: {
             addImportPath(Qt.resolvedUrl('../python'));
             importModule('harbour_stinkyfish.entry_point', function () {
-                pythonBridge.call('harbour_stinkyfish.entry_point.children_of', [0], function (result) {
+                appWindow.pythonBackendReady = true;
+                appWindow._flushPendingPythonCalls();
+                appWindow.childrenOf(0, function (result) {
                     console.log('[Python children]: ' + JSON.stringify(result));
                 });
             });

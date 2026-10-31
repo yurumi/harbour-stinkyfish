@@ -23,6 +23,16 @@ def children_of(parent_id):
     return node_store.children_of(parent_id)
 
 
+def create_note(parent_id, title, description):
+    """Create a NOTE node and return its ID to QML."""
+    return node_store.create_note(parent_id, title, description)
+
+
+def update_note(node_id, title, description):
+    """Update a NOTE node's title and description from QML."""
+    return node_store.update_note(node_id, title, description)
+
+
 def read_python_database_sample():
     """Read one node from the Python-owned database without writing."""
     if not DATABASE_PATH.is_file():
