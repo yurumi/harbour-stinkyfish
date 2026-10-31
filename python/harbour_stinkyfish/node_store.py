@@ -65,3 +65,20 @@ class NodeStore:
             connection.close()
 
         return node_id
+
+    def update_note(self, node_id, title, description):
+        if not self.database_path.is_file():
+            raise FileNotFoundError(f'Node database does not exist: {self.database_path}')
+
+        connection = sqlite3.connect(str(self.database_path))
+        try:
+            with connection:
+                cursor = connection.execute(
+                    'UPDATE NodeMetaData SET title = ?, description = ? '
+                    'WHERE id = ? AND type = ?',
+                    (title, description, node_id, 'NOTE'),
+                )
+                if cursor.rowcount != 1:
+                    raise ValueError(f'NOTE node does not exist: {node_id}')
+        finally:
+            connection.close()
