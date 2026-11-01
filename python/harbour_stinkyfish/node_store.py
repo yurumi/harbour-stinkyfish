@@ -54,7 +54,7 @@ class NodeStore:
 
         connection_uri = f'{self.database_path.resolve().as_uri()}?mode=ro'
         connection = sqlite3.connect(connection_uri, uri=True)
-        connection.row_factory = sqlite3.Row
+        connection.row_factory = sqlite3.Row  # Return each query result as sqlite3.Row -> access columns by name or position.
         try:
             rows = connection.execute(
                 'SELECT node.id, '
@@ -77,6 +77,35 @@ class NodeStore:
             connection.close()
 
         return [dict(row) for row in rows]
+
+    def node_by_id(self, node_id):
+        if not self.database_path.is_file():
+            raise FileNotFoundError(f'Node database does not exist: {self.database_path}')
+
+        connection_uri = f'{self.database_path.resolve().as_uri()}?mode=ro'
+        connection = sqlite3.connect(connection_uri, uri=True)
+        connection.row_factory = sqlite3.Row
+        try:
+            row = connection.execute(
+                'SELECT node.id, '
+                'node.parentId AS parent_id, '
+                'node.position, '
+                'node.type, '
+                'node.title, '
+                'node.description, '
+                'node.priority, '
+                'node.due_date, '
+                'node.mode, '
+                '(SELECT COUNT(*) FROM NodeMetaData AS child '
+                'WHERE child.parentId = node.id) AS num_children '
+                'FROM NodeMetaData AS node '
+                'WHERE node.id = ?',
+                (node_id,),
+            ).fetchone()
+        finally:
+            connection.close()
+
+        return dict(row) if row is not None else None
 
     def create_note(self, parent_id, title, description, priority=0):
         if not self.database_path.is_file():

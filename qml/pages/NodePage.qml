@@ -12,6 +12,9 @@ Page {
     property int parentNodeId: -1
     property var appState: appWindow.state
     property int viewRequestId: 0
+    property int metadataRequestId: 0
+    property string parentTitle: "Home"
+    property string parentDescription: ""
 
     onAppStateChanged: {
         if(appState === 'SELECT'){
@@ -84,6 +87,28 @@ Page {
         return ret
     }
 
+    function refreshParentMetadata()
+    {
+        var requestId = ++metadataRequestId
+        if(parentNodeId <= 0){
+            parentTitle = "Home"
+            parentDescription = ""
+            return
+        }
+
+        parentTitle = ""
+        parentDescription = ""
+        appWindow.nodeById(parentNodeId, function (parentNode) {
+            if (requestId !== metadataRequestId) {
+                return
+            }
+            if (parentNode !== null) {
+                parentTitle = parentNode.title
+                parentDescription = parentNode.description
+            }
+        })
+    }
+
     function refreshView(clearSelection)
     {
         var selectedNodeIds = getSelection()
@@ -145,11 +170,13 @@ Page {
     }
 
     Component.onCompleted: {
+        refreshParentMetadata()
         createView()
     }
 
     onStatusChanged: {
         if(status === PageStatus.Activating){
+            refreshParentMetadata()
             refreshView(true)
         }
     }
@@ -218,20 +245,8 @@ Page {
 
             PageHeader {
                 id: pageHeader
-                title: {
-                    if(parentNodeId <= 0){
-                        return "Home"
-                    }else{
-                        return Database.getMetaNode(parentNodeId).title
-                    }
-                }
-                description: {
-                    if(parentNodeId <= 0){
-                        return ""
-                    }else{
-                        return Database.getMetaNode(parentNodeId).description
-                    }
-                }
+                title: parentTitle
+                description: parentDescription
             }
 
             Column {

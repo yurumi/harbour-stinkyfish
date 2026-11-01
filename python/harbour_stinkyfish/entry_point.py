@@ -23,6 +23,11 @@ def children_of(parent_id):
     return node_store.children_of(parent_id)
 
 
+def node_by_id(node_id):
+    """Return one node's metadata for QML, or None if it does not exist."""
+    return node_store.node_by_id(node_id)
+
+
 def create_note(parent_id, title, description, priority=0):
     """Create a NOTE node and return its ID to QML."""
     try:

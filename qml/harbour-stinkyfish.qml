@@ -53,6 +53,10 @@ ApplicationWindow
         _callPython('children_of', [parentId], callback)
     }
 
+    function nodeById(nodeId, callback) {
+        _callPython('node_by_id', [nodeId], callback)
+    }
+
     function createNote(parentId, title, description, priority) {
         return _callPythonSync('create_note', [parentId, title, description, priority])
     }

@@ -43,6 +43,26 @@ def test_children_of_returns_all_child_types_in_position_order(tmp_path):
     ]
 
 
+def test_node_by_id_returns_parent_metadata_and_child_count(tmp_path):
+    store = NodeStore(tmp_path / 'nodes.sqlite')
+    parent_id = store.create_note(0, 'Parent note', 'Parent description')
+    child_id = store.create_note(parent_id, 'Child note', 'Child description')
+
+    parent = store.node_by_id(parent_id)
+
+    assert (
+        parent['id'],
+        parent['parent_id'],
+        parent['title'],
+        parent['description'],
+        parent['num_children'],
+    ) == (parent_id, 0, 'Parent note', 'Parent description', 1)
+    assert [
+        (child['id'], child['parent_id'], child['title'])
+        for child in store.children_of(parent_id)
+    ] == [(child_id, parent_id, 'Child note')]
+
+
 def test_create_note_appends_and_is_retrievable(tmp_path):
     database_path = tmp_path / 'nodes.sqlite'
     with sqlite3.connect(database_path) as connection:

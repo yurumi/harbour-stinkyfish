@@ -1,0 +1,23 @@
+# Harbour Stinkyfish
+
+This context models user-authored nodes arranged in a hierarchy, with different node types carrying different meanings and behavior.
+
+## Language
+
+**Node**:
+An item in the user’s hierarchy with a node type and a position among its siblings.
+
+**Node type**:
+The category of a node, such as NOTE, TODO, or CALC, which determines its meaning and type-specific data.
+
+**Sibling order**:
+The order of nodes that share a parent; it is meaningful for both presentation and CALC evaluation.
+
+**TODO progress**:
+The manually set completion percentage of a TODO, from 0% to 100%.
+
+**Evaluated CALC**:
+A CALC node whose result is derived from its child CALC nodes.
+
+**Value CALC**:
+A CALC node that holds a numeric value and an operator describing how that value contributes when its parent is evaluated.

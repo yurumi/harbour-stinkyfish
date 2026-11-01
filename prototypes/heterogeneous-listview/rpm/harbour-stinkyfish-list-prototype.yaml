@@ -1,0 +1,28 @@
+Name: harbour-stinkyfish-list-prototype
+Summary: Standalone heterogeneous Sailfish ListView prototype
+Version: 0.1
+Release: 1
+Group: Qt/Qt
+License: BSD-3-Clause
+URL: https://example.org/harbour-stinkyfish
+Sources:
+- '%{name}-%{version}.tar.bz2'
+Description: |
+  Standalone Sailfish QML prototype for testing mixed-height heterogeneous
+  ListView delegates. Uses fake in-memory data and does not access the main
+  application's backend or database.
+Configure: none
+Builder: qtc5
+
+PkgConfigBR:
+  - sailfishapp >= 1.0.2
+  - Qt5Core
+  - Qt5Qml
+  - Qt5Quick
+
+Requires:
+  - sailfishsilica-qt5 >= 0.10.9
+
+Files:
+  - '%{_bindir}/harbour-stinkyfish-list-prototype'
+  - '%{_datadir}/harbour-stinkyfish-list-prototype'
