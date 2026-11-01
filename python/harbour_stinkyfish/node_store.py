@@ -129,3 +129,37 @@ class NodeStore:
                     raise ValueError(f'NOTE node does not exist: {node_id}')
         finally:
             connection.close()
+
+    def delete_node(self, node_id):
+        if not self.database_path.is_file():
+            raise FileNotFoundError(f'Node database does not exist: {self.database_path}')
+
+        connection = sqlite3.connect(str(self.database_path))
+        try:
+            with connection:
+                rows = connection.execute(
+                    'WITH RECURSIVE descendants(id) AS ('
+                    'SELECT id FROM NodeMetaData WHERE id = ? '
+                    'UNION ALL '
+                    'SELECT child.id FROM NodeMetaData AS child '
+                    'JOIN descendants ON child.parentId = descendants.id'
+                    ') '
+                    'SELECT id FROM descendants',
+                    (node_id,),
+                ).fetchall()
+                node_ids = [row[0] for row in rows]
+                if not node_ids:
+                    return
+
+                placeholders = ', '.join('?' for _ in node_ids)
+                for table in ('NodeDataNote', 'NodeDataTodo', 'NodeDataCalc'):
+                    connection.execute(
+                        f'DELETE FROM {table} WHERE refId IN ({placeholders})',
+                        node_ids,
+                    )
+                connection.execute(
+                    f'DELETE FROM NodeMetaData WHERE id IN ({placeholders})',
+                    node_ids,
+                )
+        finally:
+            connection.close()

@@ -34,7 +34,7 @@ ContextMenu {
     }
     MenuItem {
         text: "Delete"
-        enabled: false
+        enabled: true
         onClicked: {
             listItem.showDeleteRemorseItem()
         }

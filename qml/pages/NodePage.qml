@@ -52,7 +52,10 @@ Page {
     {
         var stagedNodeIds = getStagedDeletion()
         for(var i=0; i<stagedNodeIds.length; ++i){
-            Database.deleteNode(stagedNodeIds[i])
+            var result = appWindow.deleteNode(stagedNodeIds[i])
+            if (!result.success) {
+                console.log("[Delete node error]: " + result.error)
+            }
         }
         /* appWindow.state = "VIEW" */
         refreshView(true)

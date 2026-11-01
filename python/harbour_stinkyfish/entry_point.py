@@ -43,6 +43,16 @@ def update_note(node_id, title, description, priority=None):
     return {'success': True}
 
 
+def delete_node(node_id):
+    """Delete a node and its descendants, returning a result to QML."""
+    try:
+        node_store.delete_node(node_id)
+    except Exception as error:
+        return {'success': False, 'error': str(error)}
+
+    return {'success': True}
+
+
 def read_python_database_sample():
     """Read one node from the Python-owned database without writing."""
     if not DATABASE_PATH.is_file():

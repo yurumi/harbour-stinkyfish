@@ -61,6 +61,10 @@ ApplicationWindow
         return _callPythonSync('update_note', [nodeId, title, description, priority])
     }
 
+    function deleteNode(nodeId) {
+        return _callPythonSync('delete_node', [nodeId])
+    }
+
     function _callPythonSync(methodName, args) {
         if (!pythonBackendReady) {
             return {'success': false, 'error': 'Python backend is not ready'}

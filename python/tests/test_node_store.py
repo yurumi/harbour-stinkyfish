@@ -116,6 +116,22 @@ def test_update_note_changes_content_without_moving_it(tmp_path):
     ]
 
 
+def test_delete_node_removes_note_descendants_and_keeps_siblings(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    deleted_note_id = store.create_note(0, 'Delete me', '')
+    store.create_note(deleted_note_id, 'Delete my child', '')
+    remaining_note_id = store.create_note(0, 'Keep me', '')
+
+    store.delete_node(deleted_note_id)
+
+    assert [
+        (node['id'], node['title'])
+        for node in store.children_of(0)
+    ] == [(remaining_note_id, 'Keep me')]
+    assert store.children_of(deleted_note_id) == []
+
+
 def test_new_database_supports_creating_the_first_note(tmp_path):
     database_path = tmp_path / 'new-nodes.sqlite'
     store = NodeStore(database_path)

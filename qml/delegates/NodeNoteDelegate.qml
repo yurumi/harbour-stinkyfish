@@ -1,8 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 
-import "../js/Database.js" as Database
-
 BaseNode {
     id: baseNode
     height: listItem.height
@@ -16,8 +14,12 @@ BaseNode {
 
         function showDeleteRemorseItem() {
             deleteRemorse.execute(listItem, "Deleting", function() {
-                Database.deleteNode(baseNode.nodeId)
-                nodePage.refreshView(true)
+                var result = appWindow.deleteNode(baseNode.nodeId)
+                if (result.success) {
+                    nodePage.refreshView(true)
+                } else {
+                    console.log("[Delete NOTE error]: " + result.error)
+                }
             } )
         }
 
