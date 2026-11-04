@@ -24,7 +24,7 @@ Before changing code, write down:
 
 Keep shared fields such as `id`, `parent_id`, `position`, `type`, `title`,
 `description`, `priority`, `due_date`, `mode`, and `num_children` at the node's
-top level. Return type-specific fields under `data`, for example:
+top level. Return type-specific fields under `payload`, for example:
 
 ```python
 {
@@ -33,12 +33,12 @@ top level. Return type-specific fields under `data`, for example:
     'parent_id': 3,
     'position': 0,
     'num_children': 2,
-    'data': {'checked_count': 1},
+    'payload': {'checked_count': 1},
 }
 ```
 
 For a known type whose typed row is absent, and for types without a supported
-typed payload, use `data: {}`. Do not put Python `None` values in a returned
+typed payload, use `payload: {}`. Do not put Python `None` values in a returned
 dictionary expecting them to arrive in QML as `null`: the PyOtherSide bridge
 omits dictionary entries with `None` values. Keep missing data distinguishable
 from fabricated defaults by leaving the relevant key out of the empty mapping.
@@ -76,7 +76,7 @@ In `python/harbour_stinkyfish/node_store.py`:
   transaction. Preserve sibling positions on updates; allocate a position on
   creation according to the existing sibling-order rules.
 - Extend the common node read projection so `children_of()` and `node_by_id()`
-  both return the new fields under `data`. Keep the outer shared-field aliases
+  both return the new fields under `payload`. Keep the outer shared-field aliases
   stable and retain all nodes in child reads, including unknown types.
 - Treat a missing typed-data row as absent data rather than failing the page
   read. Do not infer or persist a default from its absence.
@@ -84,13 +84,16 @@ In `python/harbour_stinkyfish/node_store.py`:
   descendants cannot leave orphaned typed data.
 - Keep the SQLite schema and read/write SQL consistent with the migration.
 
-The read path uses `_TYPED_DATA` as its registry: each type's table, SQL alias,
-and fields are declared once. `_node_select_query()` derives the joins and
-selected columns from it, and `_node_from_row()` derives nested `data`
-assembly from the same descriptor. Add a type's read metadata there rather
-than maintaining separate query aliases and conversion mappings. This registry
-only governs reads; it does not replace explicit type-specific write,
-migration, or UI behavior.
+The read path uses `_NODE_PAYLOAD_SPECS` as its registry: each type's table, SQL alias,
+and fields are declared once in `NodePayloadSpec` dataclass instances.
+`_build_node_read_query()` derives the joins and
+selected columns from it, and `_node_record_from_row()` derives nested
+`payload` assembly into the `NodeRecord` dataclass from the matching descriptor. The record
+is converted to a plain dictionary at the Python/QML boundary. Add a type's
+read metadata to the registry rather than
+maintaining separate query aliases and conversion mappings. This registry only
+governs reads; it does not replace explicit type-specific write, migration, or
+UI behavior.
 
 ### 3. Expose operations to QML
 
@@ -128,7 +131,7 @@ Add temporary-SQLite tests in `python/tests/test_node_store.py` for:
 - Migration of a database created with the previous schema, preserving old
   rows and making the new storage usable.
 - Read results from both `children_of()` and `node_by_id()`, including the
-  nested `data` shape and absent typed-data behavior.
+  nested `payload` shape and absent typed-data behavior.
 - Create/update transaction behavior, validation failures, and preservation of
   sibling position.
 - Deletion of the node's typed row and descendants' typed rows.

@@ -20,6 +20,10 @@ def test_children_of_returns_all_child_types_in_position_order(tmp_path):
             'due_date DATETIME, '
             'mode INTEGER)'
         )
+        connection.execute('CREATE TABLE NodeDataTodo (refId INTEGER NOT NULL, status INTEGER)')
+        connection.execute(
+            'CREATE TABLE NodeDataCalc (refId INTEGER NOT NULL, operator TEXT, value TEXT)'
+        )
         connection.executemany(
             'INSERT INTO NodeMetaData '
             '(id, parentId, position, type, title, description, priority, due_date, mode) '
@@ -41,6 +45,95 @@ def test_children_of_returns_all_child_types_in_position_order(tmp_path):
         (12, 7, 0, 'NOTE', 'First', 1),
         (11, 7, 1, 'TODO', 'Second', 0),
     ]
+
+
+def test_node_reads_return_nested_type_payload_for_mixed_siblings(tmp_path):
+    database_path = tmp_path / 'typed-nodes.sqlite'
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            'CREATE TABLE NodeMetaData ('
+            'id INTEGER PRIMARY KEY, '
+            'parentId INTEGER, '
+            'position INTEGER, '
+            'type TEXT, '
+            'title TEXT, '
+            'description TEXT, '
+            'priority INTEGER, '
+            'due_date DATETIME, '
+            'mode INTEGER)'
+        )
+        connection.execute('CREATE TABLE NodeDataNote (refId INTEGER NOT NULL)')
+        connection.execute('CREATE TABLE NodeDataTodo (refId INTEGER NOT NULL, status INTEGER)')
+        connection.execute(
+            'CREATE TABLE NodeDataCalc (refId INTEGER NOT NULL, operator TEXT, value TEXT)'
+        )
+        connection.executemany(
+            'INSERT INTO NodeMetaData '
+            '(id, parentId, position, type, title, description, priority, due_date, mode) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [
+                (11, 7, 3, 'TODO', 'Todo with data', '', 0, '', 1),
+                (12, 7, 0, 'NOTE', 'Note', 'description', 2, '', 0),
+                (13, 7, 1, 'CALC', 'Calc with data', '', 0, '', 0),
+                (14, 7, 2, 'FUTURE_KIND', 'Unknown', '', 0, '', 0),
+                (15, 7, 4, 'TODO', 'Todo without data', '', 0, '', 0),
+                (16, 7, 5, 'CALC', 'Calc without data', '', 0, '', 0),
+                (21, 12, 1, 'CALC', 'Calc child', '', 0, '', 0),
+                (22, 12, 0, 'TODO', 'Todo child', '', 0, '', 0),
+            ],
+        )
+        connection.execute('INSERT INTO NodeDataNote (refId) VALUES (12)')
+        connection.execute('INSERT INTO NodeDataTodo (refId, status) VALUES (11, 3)')
+        connection.execute(
+            'INSERT INTO NodeDataCalc (refId, operator, value) VALUES (13, ?, ?)',
+            ('+', '42'),
+        )
+
+    store = NodeStore(database_path)
+    children = store.children_of(7)
+
+    assert [
+        (
+            node['id'],
+            node['type'],
+            node['mode'],
+            node['payload'],
+            node['num_children'],
+        )
+        for node in children
+    ] == [
+        (12, 'NOTE', 0, {}, 2),
+        (13, 'CALC', 0, {'operator': '+', 'value': '42'}, 0),
+        (14, 'FUTURE_KIND', 0, {}, 0),
+        (11, 'TODO', 1, {'status': 3}, 0),
+        (15, 'TODO', 0, {}, 0),
+        (16, 'CALC', 0, {}, 0),
+    ]
+
+    todo = store.node_by_id(11)
+    assert (
+        todo['id'],
+        todo['parent_id'],
+        todo['type'],
+        todo['title'],
+        todo['mode'],
+        todo['num_children'],
+        todo['payload'],
+    ) == (11, 7, 'TODO', 'Todo with data', 1, 0, {'status': 3})
+
+    calc = store.node_by_id(13)
+    assert (
+        calc['id'],
+        calc['parent_id'],
+        calc['type'],
+        calc['title'],
+        calc['mode'],
+        calc['num_children'],
+        calc['payload'],
+    ) == (13, 7, 'CALC', 'Calc with data', 0, 0, {'operator': '+', 'value': '42'})
+
+    assert store.node_by_id(15)['payload'] == {}
+    assert store.node_by_id(16)['payload'] == {}
 
 
 def test_node_by_id_returns_parent_metadata_and_child_count(tmp_path):
@@ -79,6 +172,10 @@ def test_create_note_appends_and_is_retrievable(tmp_path):
             'mode INTEGER)'
         )
         connection.execute('CREATE TABLE NodeDataNote (refId INTEGER NOT NULL)')
+        connection.execute('CREATE TABLE NodeDataTodo (refId INTEGER NOT NULL, status INTEGER)')
+        connection.execute(
+            'CREATE TABLE NodeDataCalc (refId INTEGER NOT NULL, operator TEXT, value TEXT)'
+        )
         connection.execute(
             'INSERT INTO NodeMetaData '
             '(id, parentId, position, type, title, description, priority, due_date, mode) '
@@ -115,6 +212,10 @@ def test_update_note_changes_content_without_moving_it(tmp_path):
             'mode INTEGER)'
         )
         connection.execute('CREATE TABLE NodeDataNote (refId INTEGER NOT NULL)')
+        connection.execute('CREATE TABLE NodeDataTodo (refId INTEGER NOT NULL, status INTEGER)')
+        connection.execute(
+            'CREATE TABLE NodeDataCalc (refId INTEGER NOT NULL, operator TEXT, value TEXT)'
+        )
         connection.execute(
             'INSERT INTO NodeMetaData '
             '(id, parentId, position, type, title, description, priority, due_date, mode) '
@@ -184,6 +285,9 @@ def test_existing_database_keeps_note_and_todo_data(tmp_path):
         )
         connection.execute('CREATE TABLE NodeDataNote (refId INTEGER NOT NULL)')
         connection.execute('CREATE TABLE NodeDataTodo (refId INTEGER NOT NULL, status INTEGER)')
+        connection.execute(
+            'CREATE TABLE NodeDataCalc (refId INTEGER NOT NULL, operator TEXT, value TEXT)'
+        )
         connection.executemany(
             'INSERT INTO NodeMetaData '
             '(id, parentId, position, type, title, description, priority, due_date, mode) '
