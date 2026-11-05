@@ -47,6 +47,12 @@ DISTFILES += \
     qml/delegates/NodeCalcDelegate.qml \
     qml/delegates/NodeNoteDelegate.qml \
     qml/delegates/NodeTodoDelegate.qml \
+    qml/delegates/NodeRow.qml \
+    qml/delegates/row-content/NodeDescription.qml \
+    qml/delegates/row-content/NoteRowContent.qml \
+    qml/delegates/row-content/TodoRowContent.qml \
+    qml/delegates/row-content/CalcRowContent.qml \
+    qml/delegates/row-content/UnknownRowContent.qml \
     qml/pages/AddItemPage.qml \
     qml/pages/SettingsPage.qml
 

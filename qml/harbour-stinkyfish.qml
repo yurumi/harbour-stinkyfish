@@ -10,7 +10,6 @@ ApplicationWindow
 {
     id: appWindow
     initialPage: Component { NodePage { id: nodePage; parentNodeId: 0 } }
-    /* initialPage: Component { Test{} } */
     state: 'VIEW'
 
     cover: Qt.resolvedUrl('cover/CoverPage.qml')
