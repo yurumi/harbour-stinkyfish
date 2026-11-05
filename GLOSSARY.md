@@ -16,6 +16,9 @@ The order of nodes that share a parent; it is meaningful for both presentation a
 **TODO progress**:
 The manually set completion percentage of a TODO, from 0% to 100%.
 
+**TODO progress mode**:
+The TODO-specific choice between manual progress and progress derived from child TODO nodes.
+
 **Evaluated CALC**:
 A CALC node whose result is derived from its child CALC nodes.
 

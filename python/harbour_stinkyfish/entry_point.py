@@ -18,6 +18,13 @@ DATABASE_PATH = (
 node_store = NodeStore(DATABASE_PATH)
 
 
+def _normalize_qml_integer(value):
+    """Convert integral QML doubles to Python integers."""
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return value
+
+
 def children_of(parent_id):
     """Return direct child nodes for QML."""
     return node_store.children_of(parent_id)
@@ -32,6 +39,22 @@ def create_note(parent_id, title, description, priority=0):
     """Create a NOTE node and return its ID to QML."""
     try:
         node_id = node_store.create_note(parent_id, title, description, priority)
+    except Exception as error:
+        return {'success': False, 'error': str(error)}
+
+    return {'success': True, 'node_id': node_id}
+
+
+def create_todo(parent_id, title, description, status=0, mode=0):
+    """Create a TODO node and return its ID to QML."""
+    try:
+        node_id = node_store.create_todo(
+            parent_id,
+            title,
+            description,
+            _normalize_qml_integer(status),
+            _normalize_qml_integer(mode),
+        )
     except Exception as error:
         return {'success': False, 'error': str(error)}
 

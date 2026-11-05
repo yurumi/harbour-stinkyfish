@@ -1,9 +1,10 @@
 """Read operations for the hierarchical node database."""
 
 import sqlite3
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, Iterator, List, Tuple
 
 
 @dataclass(frozen=True)
@@ -28,7 +29,10 @@ class NodeRecord:
     payload: Dict[str, Any]
 
     def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
+        result = asdict(self)
+        if self.type == 'TODO':
+            result['payload']['progress_mode'] = self.mode
+        return result
 
 
 _NODE_PAYLOAD_SPECS: Dict[str, NodePayloadSpec] = {
@@ -176,13 +180,16 @@ class NodeStore:
         )
         return records[0] if records else None
 
-    def create_note(
+    @contextmanager
+    def _create_node_transaction(
         self,
         parent_id: int,
+        node_type: str,
         title: str,
         description: str,
-        priority: int = 0,
-    ) -> int:
+        priority: int,
+        mode: int,
+    ) -> Iterator[Tuple[sqlite3.Connection, int]]:
         if not self.database_path.is_file():
             raise FileNotFoundError(f'Node database does not exist: {self.database_path}')
 
@@ -198,17 +205,51 @@ class NodeStore:
                     'INSERT INTO NodeMetaData '
                     '(parentId, position, type, title, description, priority, due_date, mode) '
                     'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                    (parent_id, position, 'NOTE', title, description, priority, '', 0),
+                    (parent_id, position, node_type, title, description, priority, '', mode),
                 )
                 node_id: int | None = cursor.lastrowid
                 if node_id is None:
                     raise RuntimeError('SQLite did not return the inserted node ID')
-                connection.execute(
-                    'INSERT INTO NodeDataNote (refId) VALUES (?)',
-                    (node_id,),
-                )
+                yield connection, node_id
         finally:
             connection.close()
+
+    def create_note(
+        self,
+        parent_id: int,
+        title: str,
+        description: str,
+        priority: int = 0,
+    ) -> int:
+        with self._create_node_transaction(
+            parent_id, 'NOTE', title, description, priority, 0
+        ) as (connection, node_id):
+            connection.execute(
+                'INSERT INTO NodeDataNote (refId) VALUES (?)',
+                (node_id,),
+            )
+
+        return node_id
+
+    def create_todo(
+        self,
+        parent_id: int,
+        title: str,
+        description: str,
+        status: int = 0,
+        mode: int = 0,
+    ) -> int:
+        if isinstance(status, bool) or not isinstance(status, int) or not 0 <= status <= 100:
+            raise ValueError('TODO status must be an integer from 0 to 100')
+        if isinstance(mode, bool) or not isinstance(mode, int) or mode not in (0, 1):
+            raise ValueError('TODO mode must be 0 (manual) or 1 (automatic)')
+        with self._create_node_transaction(
+            parent_id, 'TODO', title, description, 0, mode
+        ) as (connection, node_id):
+            connection.execute(
+                'INSERT INTO NodeDataTodo (refId, status) VALUES (?, ?)',
+                (node_id, status),
+            )
 
         return node_id
 

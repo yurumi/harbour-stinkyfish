@@ -105,8 +105,8 @@ def test_node_reads_return_nested_type_payload_for_mixed_siblings(tmp_path):
         (12, 'NOTE', 0, {}, 2),
         (13, 'CALC', 0, {'operator': '+', 'value': '42'}, 0),
         (14, 'FUTURE_KIND', 0, {}, 0),
-        (11, 'TODO', 1, {'status': 3}, 0),
-        (15, 'TODO', 0, {}, 0),
+        (11, 'TODO', 1, {'status': 3, 'progress_mode': 1}, 0),
+        (15, 'TODO', 0, {'progress_mode': 0}, 0),
         (16, 'CALC', 0, {}, 0),
     ]
 
@@ -119,7 +119,15 @@ def test_node_reads_return_nested_type_payload_for_mixed_siblings(tmp_path):
         todo['mode'],
         todo['num_children'],
         todo['payload'],
-    ) == (11, 7, 'TODO', 'Todo with data', 1, 0, {'status': 3})
+    ) == (
+        11,
+        7,
+        'TODO',
+        'Todo with data',
+        1,
+        0,
+        {'status': 3, 'progress_mode': 1},
+    )
 
     calc = store.node_by_id(13)
     assert (
@@ -132,7 +140,7 @@ def test_node_reads_return_nested_type_payload_for_mixed_siblings(tmp_path):
         calc['payload'],
     ) == (13, 7, 'CALC', 'Calc with data', 0, 0, {'operator': '+', 'value': '42'})
 
-    assert store.node_by_id(15)['payload'] == {}
+    assert store.node_by_id(15)['payload'] == {'progress_mode': 0}
     assert store.node_by_id(16)['payload'] == {}
 
 
@@ -154,6 +162,16 @@ def test_node_by_id_returns_parent_metadata_and_child_count(tmp_path):
         (child['id'], child['parent_id'], child['title'])
         for child in store.children_of(parent_id)
     ] == [(child_id, parent_id, 'Child note')]
+
+
+def test_todo_progress_mode_is_exposed_in_type_specific_payload(tmp_path):
+    store = NodeStore(tmp_path / 'nodes.sqlite')
+    todo_id = store.create_todo(0, 'Automatic TODO', '', status=20, mode=1)
+
+    todo = store.node_by_id(todo_id)
+
+    assert todo['mode'] == 1
+    assert todo['payload'] == {'status': 20, 'progress_mode': 1}
 
 
 def test_create_note_appends_and_is_retrievable(tmp_path):
@@ -194,6 +212,60 @@ def test_create_note_appends_and_is_retrievable(tmp_path):
         (11, 0, 'TODO', 'Existing', ''),
         (note_id, 1, 'NOTE', 'New note', 'Note description'),
     ]
+
+
+@pytest.mark.parametrize(('status', 'mode'), [(0, 0), (100, 0), (35, 1)])
+def test_create_todo_appends_and_persists_typed_data(tmp_path, status, mode):
+    store = NodeStore(tmp_path / 'nodes.sqlite')
+    note_id = store.create_note(0, 'Existing note', '')
+
+    todo_id = store.create_todo(0, 'New TODO', 'Description', status=status, mode=mode)
+
+    assert [
+        (node['id'], node['position'], node['type'], node['title'], node['mode'], node['payload'])
+        for node in store.children_of(0)
+    ] == [
+        (note_id, 0, 'NOTE', 'Existing note', 0, {}),
+        (
+            todo_id,
+            1,
+            'TODO',
+            'New TODO',
+            mode,
+            {'status': status, 'progress_mode': mode},
+        ),
+    ]
+
+
+@pytest.mark.parametrize('status', [-1, 101, 1.5, True])
+def test_create_todo_rejects_invalid_status(tmp_path, status):
+    store = NodeStore(tmp_path / 'nodes.sqlite')
+
+    with pytest.raises(ValueError, match='TODO status'):
+        store.create_todo(0, 'Invalid TODO', '', status=status)
+
+
+@pytest.mark.parametrize('mode', [-1, 2, True, 1.0])
+def test_create_todo_rejects_invalid_mode(tmp_path, mode):
+    store = NodeStore(tmp_path / 'nodes.sqlite')
+
+    with pytest.raises(ValueError, match='TODO mode'):
+        store.create_todo(0, 'Invalid TODO', '', mode=mode)
+
+
+def test_create_todo_rolls_back_metadata_when_typed_insert_fails(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            'CREATE TRIGGER reject_todo_data BEFORE INSERT ON NodeDataTodo '
+            "BEGIN SELECT RAISE(ABORT, 'TODO data rejected'); END"
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match='TODO data rejected'):
+        store.create_todo(0, 'Rejected TODO', '', status=50)
+
+    assert store.children_of(0) == []
 
 
 def test_update_note_changes_content_without_moving_it(tmp_path):

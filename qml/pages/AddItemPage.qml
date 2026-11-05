@@ -9,6 +9,8 @@ Dialog {
     property var nodeData: null
     property int nodeId: -1
     property int parentNodeId: -1
+    property string initialNodeType: 'NOTE'
+    readonly property string selectedNodeType: nodeTypeCombo.currentIndex === 1 ? 'TODO' : 'NOTE'
 
     canAccept: titleField.text.length > 0
 
@@ -46,6 +48,14 @@ Dialog {
                 descriptionField.text,
                 priorityCombo.currentIndex
             )
+        } else if (selectedNodeType === 'TODO') {
+            result = appWindow.createTodo(
+                parentNodeId,
+                titleField.text,
+                descriptionField.text,
+                Math.round(todoStatusSlider.value),
+                todoAutomaticSwitch.checked ? 1 : 0
+            )
         } else {
             result = appWindow.createNote(
                 parentNodeId,
@@ -56,7 +66,7 @@ Dialog {
         }
 
         if (!result || result.success !== true) {
-            console.log('[Python note save failed]: ' + (result && result.error ? result.error : 'Unknown error'))
+            console.log('[Python node save failed]: ' + (result && result.error ? result.error : 'Unknown error'))
             return false
         }
 
@@ -65,6 +75,12 @@ Dialog {
         }
 
         return true
+    }
+
+    Component.onCompleted: {
+        if (initialNodeType === 'TODO') {
+            nodeTypeCombo.currentIndex = 1
+        }
     }
 
     onAccepted: acceptNode()
@@ -81,25 +97,13 @@ Dialog {
 
             DialogHeader {
                 acceptText: 'Save'
-                title: state === 'EDIT' ? 'Edit note' : 'New note'
+                title: state === 'EDIT'
+                       ? 'Edit note'
+                       : 'New ' + addDialog.selectedNodeType
             }
 
             Row {
                 width: parent.width
-                ComboBox {
-                    id: priorityCombo
-                    width: parent.width / 2
-                    label: 'Priority'
-                    currentIndex: 0
-
-                    menu: ContextMenu {
-                        MenuItem { text: 'NO' }
-                        MenuItem { text: 'LOW' }
-                        MenuItem { text: 'MEDIUM' }
-                        MenuItem { text: 'HIGH' }
-                    }
-                }
-
                 Button {
                     text: 'Save + Add Sibling'
                     enabled: canAccept
@@ -107,7 +111,8 @@ Dialog {
                         if (acceptNode()) {
                             pageStack.replace(Qt.resolvedUrl('AddItemPage.qml'), {
                                 'parentNodeId': parentNodeId,
-                                'parentPage': parentPage
+                                'parentPage': parentPage,
+                                'initialNodeType': addDialog.selectedNodeType
                             })
                         }
                     }
@@ -129,6 +134,53 @@ Dialog {
                 width: parent.width
                 placeholderText: 'Node description'
                 label: 'Description'
+            }
+
+            ComboBox {
+                id: nodeTypeCombo
+                width: parent.width
+                label: 'Node type'
+                visible: addDialog.state === 'CREATE'
+
+                menu: ContextMenu {
+                    MenuItem { text: 'NOTE' }
+                    MenuItem { text: 'TODO' }
+                }
+            }
+
+            Slider {
+                id: todoStatusSlider
+                width: parent.width
+                visible: addDialog.state === 'CREATE' && addDialog.selectedNodeType === 'TODO'
+                enabled: !todoAutomaticSwitch.checked
+                label: 'TODO progress'
+                minimumValue: 0
+                maximumValue: 100
+                stepSize: 1
+                value: 0
+                valueText: Math.round(value) + ' %'
+            }
+
+            TextSwitch {
+                id: todoAutomaticSwitch
+                visible: addDialog.state === 'CREATE' && addDialog.selectedNodeType === 'TODO'
+                text: 'Automatic progress'
+                description: 'Derive progress from child TODO nodes.'
+            }
+
+            ComboBox {
+                id: priorityCombo
+                width: parent.width
+                label: 'Priority'
+                visible: addDialog.state === 'EDIT' || addDialog.selectedNodeType === 'NOTE'
+                currentIndex: 0
+
+                menu: ContextMenu {
+                    MenuItem { text: 'NO' }
+                    MenuItem { text: 'LOW' }
+                    MenuItem { text: 'MEDIUM' }
+                    MenuItem { text: 'HIGH' }
+                }
             }
 
         }// Column

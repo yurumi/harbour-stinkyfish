@@ -29,6 +29,43 @@ def test_note_write_results_are_returned_to_qml(entry_point):
     assert update_result == {'success': True}
 
 
+def test_todo_create_result_is_returned_to_qml(entry_point):
+    result = entry_point.create_todo(0, 'First TODO', 'Description', status=35, mode=1)
+
+    assert result == {'success': True, 'node_id': 1}
+    todo = entry_point.children_of(0)[0]
+    assert todo['payload'] == {'status': 35, 'progress_mode': 1}
+    assert todo['mode'] == 1
+
+
+@pytest.mark.parametrize(('status', 'mode'), [(35.0, 1.0), (0.0, 0.0), (100.0, 1.0)])
+def test_todo_create_normalizes_integral_qml_numbers(entry_point, status, mode):
+    result = entry_point.create_todo(0, 'First TODO', '', status=status, mode=mode)
+
+    assert result == {'success': True, 'node_id': 1}
+    todo = entry_point.children_of(0)[0]
+    assert todo['payload'] == {'status': int(status), 'progress_mode': int(mode)}
+    assert todo['mode'] == int(mode)
+
+
+@pytest.mark.parametrize(
+    ('status', 'mode', 'error_message'),
+    [(35.5, 1.0, 'TODO status'), (35.0, 0.5, 'TODO mode')],
+)
+def test_todo_create_rejects_fractional_qml_numbers(entry_point, status, mode, error_message):
+    result = entry_point.create_todo(0, 'Invalid TODO', '', status=status, mode=mode)
+
+    assert result['success'] is False
+    assert error_message in result['error']
+
+
+def test_todo_create_validation_errors_are_returned_to_qml(entry_point):
+    result = entry_point.create_todo(0, 'Invalid TODO', '', status=101)
+
+    assert result['success'] is False
+    assert 'TODO status' in result['error']
+
+
 def test_node_delete_result_is_returned_to_qml(entry_point):
     create_result = entry_point.create_note(0, 'Delete me', '')
 

@@ -16,10 +16,10 @@ Column {
     Label {
         width: parent.width
         text: {
-            if (content.nodeData && content.nodeData.mode === 1) {
+            if (content.payload.progress_mode === 1) {
                 return qsTr("TODO · automatic progress unavailable")
             }
-            if (!content.nodeData || content.nodeData.mode !== 0 || !content.hasStatus) {
+            if (content.payload.progress_mode !== 0 || !content.hasStatus) {
                 return qsTr("TODO progress unavailable")
             }
             return qsTr("TODO · %1% · manual").arg(content.payload.status)

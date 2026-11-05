@@ -60,6 +60,10 @@ ApplicationWindow
         return _callPythonSync('create_note', [parentId, title, description, priority])
     }
 
+    function createTodo(parentId, title, description, status, mode) {
+        return _callPythonSync('create_todo', [parentId, title, description, status, mode])
+    }
+
     function updateNote(nodeId, title, description, priority) {
         return _callPythonSync('update_note', [nodeId, title, description, priority])
     }
