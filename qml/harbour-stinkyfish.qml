@@ -82,7 +82,6 @@ ApplicationWindow
     states: [
         State {
             name: 'VIEW'
-            StateChangeScript{ script: pageStack.currentPage.clearSelection()}
         },
         State {
             name: 'SELECT'
