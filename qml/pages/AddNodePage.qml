@@ -7,11 +7,11 @@ Page {
     id: addNodePage
 
     property int parentNodeId: -1
-    property var nodeTypes: NodeTypeRegistry.nodeTypes
+    property var availableNodeTypes: NodeTypeRegistry.nodeTypeDefinitions
 
     SilicaListView {
         anchors.fill: parent
-        model: addNodePage.nodeTypes
+        model: addNodePage.availableNodeTypes
 
         header: PageHeader {
             title: qsTr("Add node")

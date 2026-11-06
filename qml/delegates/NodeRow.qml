@@ -1,16 +1,36 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 
+import "../js/NodeTypeRegistry.js" as NodeTypeRegistry
 import "row-content"
 
 ListItem {
     id: row
 
     property var nodeData: null
+    readonly property var typeDefinition: NodeTypeRegistry.definitionForType(
+                                               nodeData ? nodeData.type : "")
+    readonly property bool canEdit: typeDefinition && typeDefinition.editPage !== undefined
     signal openRequested()
 
     contentHeight: contentColumn.implicitHeight + Theme.paddingMedium * 2
     onClicked: row.openRequested()
+
+    menu: ContextMenu {
+        hasContent: row.canEdit
+
+        MenuItem {
+            text: qsTr("Edit")
+            visible: row.canEdit
+            onClicked: pageStack.push(
+                           Qt.resolvedUrl("../pages/" + row.typeDefinition.editPage),
+                           {
+                               "nodeId": row.nodeData.id,
+                               "nodeData": row.nodeData
+                           }
+                       )
+        }
+    }
 
     function contentComponentForType(nodeType) {
         if (nodeType === "NOTE") {

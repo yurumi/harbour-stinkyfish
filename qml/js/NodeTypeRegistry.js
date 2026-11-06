@@ -1,6 +1,24 @@
 .pragma library
 
-var nodeTypes = [
-    { "type": "NOTE", "label": "NOTE", "createPage": "CreateNotePage.qml" },
-    { "type": "TODO", "label": "TODO", "createPage": "CreateTodoPage.qml" }
+var nodeTypeDefinitions = [
+    {
+        "type": "NOTE",
+        "label": "NOTE",
+        "createPage": "CreateNotePage.qml",
+        "editPage": "EditNotePage.qml"
+    },
+    {
+        "type": "TODO",
+        "label": "TODO",
+        "createPage": "CreateTodoPage.qml"
+    }
 ]
+
+function definitionForType(nodeType) {
+    for (var i = 0; i < nodeTypeDefinitions.length; ++i) {
+        if (nodeTypeDefinitions[i].type === nodeType) {
+            return nodeTypeDefinitions[i]
+        }
+    }
+    return null
+}
