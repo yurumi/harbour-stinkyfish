@@ -434,6 +434,47 @@ def test_delete_node_removes_note_descendants_and_keeps_siblings(tmp_path):
     assert store.children_of(deleted_note_id) == []
 
 
+def test_delete_node_removes_mixed_type_descendants_and_typed_data(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    todo_store = TodoStore(database_path)
+    root_id = note_store.create(0, 'Delete mixed tree', '')
+    todo_id = todo_store.create(root_id, 'TODO child', '', status=40, mode=1)
+    nested_note_id = note_store.create(todo_id, 'Nested NOTE', '')
+    with sqlite3.connect(database_path) as connection:
+        calc_cursor = connection.execute(
+            'INSERT INTO NodeMetaData '
+            '(parentId, position, type, title, description, priority, due_date, mode) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            (root_id, 1, 'CALC', 'CALC child', '', 0, '', 0),
+        )
+        calc_id = calc_cursor.lastrowid
+        connection.execute(
+            'INSERT INTO NodeDataCalc (refId, operator, value) VALUES (?, ?, ?)',
+            (calc_id, '+', '3'),
+        )
+        unknown_cursor = connection.execute(
+            'INSERT INTO NodeMetaData '
+            '(parentId, position, type, title, description, priority, due_date, mode) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            (nested_note_id, 0, 'FUTURE_KIND', 'Unknown child', '', 0, '', 0),
+        )
+        unknown_id = unknown_cursor.lastrowid
+
+    store.delete_node(root_id)
+
+    assert store.node_by_id(root_id) is None
+    assert store.node_by_id(todo_id) is None
+    assert store.node_by_id(nested_note_id) is None
+    assert store.node_by_id(calc_id) is None
+    assert store.node_by_id(unknown_id) is None
+    with sqlite3.connect(database_path) as connection:
+        assert connection.execute('SELECT refId FROM NodeDataNote').fetchall() == []
+        assert connection.execute('SELECT refId FROM NodeDataTodo').fetchall() == []
+        assert connection.execute('SELECT refId FROM NodeDataCalc').fetchall() == []
+
+
 def test_new_database_supports_creating_the_first_note(tmp_path):
     database_path = tmp_path / 'new-nodes.sqlite'
     store = NodeStore(database_path)

@@ -109,3 +109,16 @@ def test_node_delete_result_is_returned_to_qml(entry_point):
     delete_result = entry_point.delete_node(create_result['node_id'])
 
     assert delete_result == {'success': True}
+
+
+def test_node_delete_failure_is_returned_and_preserves_node(entry_point, monkeypatch):
+    create_result = entry_point.create_note(0, 'Keep me', '')
+
+    def reject_delete(node_id):
+        raise RuntimeError('Delete rejected')
+
+    monkeypatch.setattr(entry_point.node_store, 'delete_node', reject_delete)
+    delete_result = entry_point.delete_node(create_result['node_id'])
+
+    assert delete_result == {'success': False, 'error': 'Delete rejected'}
+    assert entry_point.node_by_id(create_result['node_id']) is not None

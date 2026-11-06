@@ -11,13 +11,15 @@ ListItem {
     readonly property var typeDefinition: NodeTypeRegistry.definitionForType(
                                                nodeData ? nodeData.type : "")
     readonly property bool canEdit: typeDefinition && typeDefinition.editPage !== undefined
+    property string actionError: ""
     signal openRequested()
+    signal deleteRequested()
 
     contentHeight: contentColumn.implicitHeight + Theme.paddingMedium * 2
     onClicked: row.openRequested()
 
     menu: ContextMenu {
-        hasContent: row.canEdit
+        hasContent: true
 
         MenuItem {
             text: qsTr("Edit")
@@ -30,6 +32,18 @@ ListItem {
                            }
                        )
         }
+
+        MenuItem {
+            text: qsTr("Delete")
+            onClicked: deleteRemorse.execute(row, qsTr("Deleting"), function() {
+                row.actionError = ""
+                row.deleteRequested()
+            })
+        }
+    }
+
+    RemorseItem {
+        id: deleteRemorse
     }
 
     function contentComponentForType(nodeType) {
@@ -106,6 +120,16 @@ ListItem {
             wrapMode: Text.Wrap
             font.pixelSize: Theme.fontSizeSmall
             color: Theme.secondaryColor
+        }
+
+        Label {
+            width: parent.width
+            visible: row.actionError.length > 0
+            text: row.actionError
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.highlightColor
         }
     }
 }

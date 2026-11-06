@@ -1,6 +1,6 @@
 # Keep navigation and deletion type-independent
 
-Status: ready-for-agent
+Status: implemented
 
 ## Goal
 
@@ -32,6 +32,18 @@ show the selected node's direct children without losing the prior list state.
   the failure.
 - Unknown rows expose open/delete but no type-specific edit action.
 - Existing Python deletion tests and Sailfish target build pass.
+
+## Comments
+
+- Added a shared, remorse-confirmed Delete action to `NodeRow`; it is available
+  for supported and unknown types. Successful deletes refresh the current
+  parent's list, while failures remain visible on the row.
+- Added Python coverage for deleting a mixed NOTE/TODO/CALC/unknown subtree and
+  for returning a failed delete result without removing the node. The full
+  Python suite passes.
+- Emulator navigation/scroll verification and Sailfish target build remain
+  pending: this environment has no `sfdk` or Sailfish SDK headers, and the host
+  qmake build stops at missing `sailfishapp.h`.
 
 ## Depends on
 

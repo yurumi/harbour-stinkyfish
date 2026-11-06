@@ -1,6 +1,6 @@
 # Render a shared heterogeneous node list
 
-Status: ready-for-agent
+Status: implemented
 
 ## Goal
 
