@@ -4,7 +4,9 @@ import os
 from pathlib import Path
 import sqlite3
 
+from harbour_stinkyfish.note_store import NoteStore
 from harbour_stinkyfish.node_store import NodeStore
+from harbour_stinkyfish.todo_store import TodoStore
 
 
 DATA_HOME = Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share')))
@@ -16,6 +18,8 @@ DATABASE_PATH = (
     / 'stinkyfish.sqlite'
 )
 node_store = NodeStore(DATABASE_PATH)
+note_store = NoteStore(DATABASE_PATH)
+todo_store = TodoStore(DATABASE_PATH)
 
 
 def _normalize_qml_integer(value):
@@ -38,7 +42,7 @@ def node_by_id(node_id):
 def create_note(parent_id, title, description, priority=0):
     """Create a NOTE node and return its ID to QML."""
     try:
-        node_id = node_store.create_note(parent_id, title, description, priority)
+        node_id = note_store.create(parent_id, title, description, priority)
     except Exception as error:
         return {'success': False, 'error': str(error)}
 
@@ -48,7 +52,7 @@ def create_note(parent_id, title, description, priority=0):
 def create_todo(parent_id, title, description, status=0, mode=0):
     """Create a TODO node and return its ID to QML."""
     try:
-        node_id = node_store.create_todo(
+        node_id = todo_store.create(
             parent_id,
             title,
             description,
@@ -64,7 +68,23 @@ def create_todo(parent_id, title, description, status=0, mode=0):
 def update_note(node_id, title, description, priority=None):
     """Update a NOTE node's title and description from QML."""
     try:
-        node_store.update_note(node_id, title, description, priority)
+        note_store.update(node_id, title, description, priority)
+    except Exception as error:
+        return {'success': False, 'error': str(error)}
+
+    return {'success': True}
+
+
+def update_todo(node_id, title, description, status=None, mode=None):
+    """Update a TODO node and return a structured result to QML."""
+    try:
+        todo_store.update(
+            node_id,
+            title,
+            description,
+            _normalize_qml_integer(status) if status is not None else None,
+            _normalize_qml_integer(mode) if mode is not None else None,
+        )
     except Exception as error:
         return {'success': False, 'error': str(error)}
 

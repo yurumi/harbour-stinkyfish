@@ -10,7 +10,8 @@ var nodeTypeDefinitions = [
     {
         "type": "TODO",
         "label": "TODO",
-        "createPage": "CreateTodoPage.qml"
+        "createPage": "CreateTodoPage.qml",
+        "editPage": "EditTodoPage.qml"
     }
 ]
 

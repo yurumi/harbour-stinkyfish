@@ -29,6 +29,43 @@ def test_note_write_results_are_returned_to_qml(entry_point):
     assert update_result == {'success': True}
 
 
+def test_todo_update_result_is_returned_to_qml(entry_point):
+    create_result = entry_point.create_todo(0, 'First TODO', 'Before', status=35, mode=0)
+
+    update_result = entry_point.update_todo(
+        create_result['node_id'],
+        'Updated TODO',
+        'After',
+        status=100.0,
+        mode=1.0,
+    )
+
+    assert update_result == {'success': True}
+    todo = entry_point.children_of(0)[0]
+    assert todo['title'] == 'Updated TODO'
+    assert todo['description'] == 'After'
+    assert todo['payload'] == {'status': 100, 'progress_mode': 1}
+
+
+@pytest.mark.parametrize(('status', 'mode', 'error_message'), [
+    (35.5, 1.0, 'TODO status'),
+    (35.0, 0.5, 'TODO mode'),
+])
+def test_todo_update_returns_validation_errors(entry_point, status, mode, error_message):
+    create_result = entry_point.create_todo(0, 'First TODO', '')
+
+    result = entry_point.update_todo(
+        create_result['node_id'],
+        'Invalid TODO',
+        '',
+        status=status,
+        mode=mode,
+    )
+
+    assert result['success'] is False
+    assert error_message in result['error']
+
+
 def test_todo_create_result_is_returned_to_qml(entry_point):
     result = entry_point.create_todo(0, 'First TODO', 'Description', status=35, mode=1)
 

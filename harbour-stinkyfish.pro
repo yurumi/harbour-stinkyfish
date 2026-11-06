@@ -58,6 +58,7 @@ DISTFILES += \
     qml/pages/CreateNotePage.qml \
     qml/pages/CreateTodoPage.qml \
     qml/pages/EditNotePage.qml \
+    qml/pages/EditTodoPage.qml \
     qml/pages/SettingsPage.qml
 
 # Install the Python backend beside the QML assets.

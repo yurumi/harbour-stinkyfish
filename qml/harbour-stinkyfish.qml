@@ -68,6 +68,10 @@ ApplicationWindow
         return _callPythonSync('update_note', [nodeId, title, description, priority])
     }
 
+    function updateTodo(nodeId, title, description, status, mode) {
+        return _callPythonSync('update_todo', [nodeId, title, description, status, mode])
+    }
+
     function deleteNode(nodeId) {
         return _callPythonSync('delete_node', [nodeId])
     }
