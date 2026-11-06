@@ -15,7 +15,7 @@ ContextMenu {
     MenuItem {
         text: "Edit"
         onClicked: {
-            pageStack.push(Qt.resolvedUrl('../pages/AddItemPage.qml'), {
+            pageStack.push(Qt.resolvedUrl('../pages/EditNotePage.qml'), {
                 'nodeId': baseNode.nodeId,
                 'nodeData': {
                     'id': baseNode.nodeId,

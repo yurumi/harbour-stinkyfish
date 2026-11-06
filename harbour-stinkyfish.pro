@@ -42,6 +42,7 @@ DISTFILES += \
     qml/Delegates/NodeNoteDelegate.qml \
     qml/Delegates/NodeTodoDelegate.qml \
     qml/js/Database.js \
+    qml/js/NodeTypeRegistry.js \
     qml/pages/NodePage.qml \
     qml/delegates/BaseNode.qml \
     qml/delegates/NodeCalcDelegate.qml \
@@ -53,7 +54,10 @@ DISTFILES += \
     qml/delegates/row-content/TodoRowContent.qml \
     qml/delegates/row-content/CalcRowContent.qml \
     qml/delegates/row-content/UnknownRowContent.qml \
-    qml/pages/AddItemPage.qml \
+    qml/pages/AddNodePage.qml \
+    qml/pages/CreateNotePage.qml \
+    qml/pages/CreateTodoPage.qml \
+    qml/pages/EditNotePage.qml \
     qml/pages/SettingsPage.qml
 
 # Install the Python backend beside the QML assets.
