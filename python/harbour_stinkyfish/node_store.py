@@ -15,6 +15,48 @@ from harbour_stinkyfish.todo_store import enrich_todo_payload
 
 
 PayloadEnricher = Callable[[sqlite3.Connection, sqlite3.Row, Dict[str, Any]], None]
+_MOVE_DIRECTIONS = {'up', 'down', 'top', 'bottom'}
+
+
+def _calculate_siblings_order(
+    all_sibling_ids: List[int],
+    selected_sibling_ids: set[int],
+    direction: str,
+) -> List[int]:
+    selected = [node_id for node_id in all_sibling_ids if node_id in selected_sibling_ids]
+    unselected = [node_id for node_id in all_sibling_ids if node_id not in selected_sibling_ids]
+    if direction == 'top':
+        return selected + unselected
+    if direction == 'bottom':
+        return unselected + selected
+
+    stepped_ids = all_sibling_ids.copy()
+    indexes = range(len(stepped_ids) - 1, -1, -1) if direction == 'down' else range(len(stepped_ids))
+    step = 1 if direction == 'down' else -1
+    for index in indexes:
+        node_id = stepped_ids[index]
+        neighbor_index = index + step
+        if node_id not in selected_sibling_ids or not 0 <= neighbor_index < len(stepped_ids):
+            continue
+        if stepped_ids[neighbor_index] not in selected_sibling_ids:
+            stepped_ids[index], stepped_ids[neighbor_index] = (
+                stepped_ids[neighbor_index],
+                stepped_ids[index],
+            )
+
+    if stepped_ids == all_sibling_ids:
+        return all_sibling_ids
+    stepped_selected = [node_id for node_id in stepped_ids if node_id in selected_sibling_ids]
+    selected_indexes = [
+        index for index, node_id in enumerate(stepped_ids) if node_id in selected_sibling_ids
+    ]
+    furthest_index = max(selected_indexes) if direction == 'down' else min(selected_indexes)
+    compact_index = furthest_index + (direction == 'down')
+    unselected_before = sum(
+        node_id not in selected_sibling_ids for node_id in stepped_ids[:compact_index]
+    )
+    unselected[unselected_before:unselected_before] = stepped_selected
+    return unselected
 
 
 @dataclass(frozen=True)
@@ -153,6 +195,80 @@ class NodeStore:
             (node_id,),
         )
         return records[0] if records else None
+
+    def move_nodes(self, node_ids: List[int], direction: str) -> bool:
+        """Move direct siblings together; return False when their order cannot change."""
+        if direction not in _MOVE_DIRECTIONS:
+            raise ValueError(f'Invalid sibling move direction: {direction}')
+        if not node_ids or any(type(node_id) is not int for node_id in node_ids):
+            raise ValueError('Node IDs must be a non-empty list of integers')
+        if len(set(node_ids)) != len(node_ids):
+            raise ValueError('Node IDs must be unique')
+
+        connection = open_database(self.database_path)
+        connection.row_factory = sqlite3.Row
+        try:
+            with connection:
+                connection.execute('BEGIN IMMEDIATE')
+                selected_siblings = self._get_selected_nodes(connection, node_ids)
+                all_siblings = self._get_children(
+                    connection,
+                    selected_siblings[0]['parentId'],
+                )
+                current_ids = [row['id'] for row in all_siblings]
+                moved_ids = _calculate_siblings_order(current_ids, set(node_ids), direction)
+                if moved_ids == current_ids:
+                    return False
+
+                self._write_sibling_order(connection, all_siblings, moved_ids)
+            return True
+        finally:
+            connection.close()
+
+    @staticmethod
+    def _get_selected_nodes(
+        connection: sqlite3.Connection,
+        node_ids: List[int],
+    ) -> List[sqlite3.Row]:
+        placeholders = ', '.join('?' for _ in node_ids)
+        rows = connection.execute(
+            f'SELECT id, parentId FROM NodeMetaData WHERE id IN ({placeholders})',
+            node_ids,
+        ).fetchall()
+        if len(rows) != len(node_ids):
+            raise ValueError('All selected nodes must exist')
+        if len({row['parentId'] for row in rows}) != 1:
+            raise ValueError('All selected nodes must share the same parent')
+        return rows
+
+    @staticmethod
+    def _get_children(
+        connection: sqlite3.Connection,
+        parent_id: int | None,
+    ) -> List[sqlite3.Row]:
+        return connection.execute(
+            'SELECT id, parentId, position FROM NodeMetaData '
+            'WHERE parentId IS ? ORDER BY position, id',
+            (parent_id,),
+        ).fetchall()
+
+    @staticmethod
+    def _write_sibling_order(
+        connection: sqlite3.Connection,
+        siblings: List[sqlite3.Row],
+        ordered_ids: List[int],
+    ) -> None:
+        positions = [row['position'] for row in siblings]
+        offset = max(positions) - min(positions) + len(siblings) + 1
+        connection.execute(
+            'UPDATE NodeMetaData SET position = position + ? WHERE parentId IS ?',
+            (offset, siblings[0]['parentId']),
+        )
+        for position, node_id in enumerate(ordered_ids):
+            connection.execute(
+                'UPDATE NodeMetaData SET position = ? WHERE id = ?',
+                (position, node_id),
+            )
 
     def delete_node(self, node_id: int) -> None:
         connection: sqlite3.Connection = open_database(self.database_path)

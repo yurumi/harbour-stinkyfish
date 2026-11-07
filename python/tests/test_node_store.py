@@ -683,6 +683,124 @@ def test_delete_node_removes_mixed_type_descendants_and_typed_data(tmp_path):
         assert connection.execute('SELECT refId FROM NodeDataCalc').fetchall() == []
 
 
+@pytest.mark.parametrize(
+    ('direction', 'selected_indexes', 'expected_titles'),
+    [
+        ('up', (1,), ['B', 'A', 'C', 'D']),
+        ('up', (0,), ['A', 'B', 'C', 'D']),
+        ('up', (0, 2), ['A', 'C', 'B', 'D']),
+        ('down', (1,), ['A', 'C', 'B', 'D']),
+        ('down', (3,), ['A', 'B', 'C', 'D']),
+        ('down', (0, 2), ['B', 'D', 'A', 'C']),
+        ('top', (1, 3), ['B', 'D', 'A', 'C']),
+        ('bottom', (0, 2), ['B', 'D', 'A', 'C']),
+    ],
+)
+def test_move_nodes_reorders_selected_siblings(
+    tmp_path,
+    direction,
+    selected_indexes,
+    expected_titles,
+):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    nodes = [
+        note_store.create(0, title, '')
+        for title in ['A', 'B', 'C', 'D']
+    ]
+    selected_ids = [nodes[index] for index in selected_indexes]
+
+    changed = store.move_nodes(selected_ids, direction)
+
+    children = store.children_of(0)
+    assert changed is (expected_titles != ['A', 'B', 'C', 'D'])
+    assert [node['title'] for node in children] == expected_titles
+    assert [node['position'] for node in children] == list(range(4))
+
+
+def test_move_nodes_preserves_parent_and_descendant_relationships(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    first_id = note_store.create(0, 'First', '')
+    child_id = note_store.create(first_id, 'Child', '')
+    second_id = note_store.create(0, 'Second', '')
+
+    assert store.move_nodes([first_id], 'bottom') is True
+
+    assert [(node['id'], node['parent_id']) for node in store.children_of(0)] == [
+        (second_id, 0),
+        (first_id, 0),
+    ]
+    assert [(node['id'], node['parent_id']) for node in store.children_of(first_id)] == [
+        (child_id, first_id),
+    ]
+
+
+@pytest.mark.parametrize(
+    ('node_ids', 'direction', 'error_message'),
+    [
+        ([1, 1], 'up', 'unique'),
+        ([1, 99], 'up', 'exist'),
+        ([1, 3], 'up', 'same parent'),
+        ([1], 'sideways', 'direction'),
+        ([], 'up', 'non-empty'),
+    ],
+)
+def test_move_nodes_rejects_invalid_requests_without_writing(
+    tmp_path,
+    node_ids,
+    direction,
+    error_message,
+):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    first_id = note_store.create(0, 'First', '')
+    second_id = note_store.create(0, 'Second', '')
+    child_id = note_store.create(first_id, 'Child', '')
+    before = [
+        (node['id'], node['parent_id'], node['position'])
+        for parent_id in [0, first_id]
+        for node in store.children_of(parent_id)
+    ]
+    resolved_node_ids = [
+        {1: first_id, 2: second_id, 3: child_id}.get(node_id, node_id)
+        for node_id in node_ids
+    ]
+
+    with pytest.raises(ValueError, match=error_message):
+        store.move_nodes(resolved_node_ids, direction)
+
+    after = [
+        (node['id'], node['parent_id'], node['position'])
+        for parent_id in [0, first_id]
+        for node in store.children_of(parent_id)
+    ]
+    assert after == before
+
+
+def test_move_nodes_rolls_back_when_position_write_fails(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    node_ids = [note_store.create(0, title, '') for title in ['A', 'B', 'C']]
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            'CREATE TRIGGER reject_position_update BEFORE UPDATE OF position '
+            'ON NodeMetaData BEGIN '
+            "SELECT RAISE(ABORT, 'position update rejected'); END"
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match='position update rejected'):
+        store.move_nodes([node_ids[0]], 'bottom')
+
+    assert [
+        (node['id'], node['position']) for node in store.children_of(0)
+    ] == list(zip(node_ids, range(3)))
+
+
 def test_new_database_supports_creating_the_first_note(tmp_path):
     database_path = tmp_path / 'new-nodes.sqlite'
     store = NodeStore(database_path)

@@ -162,6 +162,14 @@ def delete_node(node_id: int) -> Dict[str, Any]:
     return _call_with_qml_result(lambda: node_store.delete_node(node_id))
 
 
+def move_nodes(node_ids: List[int], direction: str) -> Dict[str, Any]:
+    """Move selected sibling nodes and return the change result to QML."""
+    return _call_with_qml_result(
+        lambda: node_store.move_nodes(node_ids, direction),
+        result_key='changed',
+    )
+
+
 def read_python_database_sample() -> Dict[str, Any]:
     """Read one node from the Python-owned database without writing."""
     connection: sqlite3.Connection = open_database(DATABASE_PATH, read_only=True)

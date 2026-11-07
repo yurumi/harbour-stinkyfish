@@ -193,3 +193,34 @@ def test_node_delete_failure_is_returned_and_preserves_node(entry_point, monkeyp
 
     assert delete_result == {'success': False, 'error': 'Delete rejected'}
     assert entry_point.node_by_id(create_result['node_id']) is not None
+
+
+def test_move_nodes_result_is_returned_to_qml(entry_point):
+    node_ids = [
+        entry_point.create_note(0, title, '')['node_id']
+        for title in ['First', 'Second', 'Third']
+    ]
+
+    result = entry_point.move_nodes([node_ids[0]], 'bottom')
+
+    assert result == {'success': True, 'changed': True}
+    assert [node['id'] for node in entry_point.children_of(0)] == [
+        node_ids[1],
+        node_ids[2],
+        node_ids[0],
+    ]
+
+
+def test_move_nodes_boundary_noop_is_returned_to_qml(entry_point):
+    node_id = entry_point.create_note(0, 'Only node', '')['node_id']
+
+    result = entry_point.move_nodes([node_id], 'up')
+
+    assert result == {'success': True, 'changed': False}
+
+
+def test_move_nodes_failure_is_returned_to_qml(entry_point):
+    result = entry_point.move_nodes([999], 'up')
+
+    assert result['success'] is False
+    assert 'exist' in result['error']
