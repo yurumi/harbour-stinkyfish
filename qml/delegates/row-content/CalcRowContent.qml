@@ -6,8 +6,8 @@ Column {
 
     property var nodeData: null
     readonly property var payload: nodeData && nodeData.payload ? nodeData.payload : ({})
-    readonly property bool hasValueOperator: payload.operator === "+" || payload.operator === "-"
-                                             || payload.operator === "*" || payload.operator === "/"
+    readonly property bool hasValidOperator: payload.operator === "+" || payload.operator === "-"
+                                              || payload.operator === "*" || payload.operator === "/"
 
     width: parent ? parent.width : 0
     spacing: Theme.paddingSmall
@@ -15,10 +15,18 @@ Column {
     Label {
         width: parent.width
         text: {
-            if (content.payload.operator === "=") {
-                return qsTr("CALC · result unavailable")
+            if (content.payload.result_state === "invalid") {
+                return qsTr("CALC · invalid result")
             }
-            if (!content.hasValueOperator || typeof content.payload.value !== "string"
+            if (content.nodeData && content.nodeData.mode === 1) {
+                if (content.payload.result_state !== "valid"
+                        || typeof content.payload.result !== "string") {
+                    return qsTr("CALC · result unavailable")
+                }
+                return qsTr("CALC · result: %1 · contribution: %2")
+                    .arg(content.payload.result).arg(content.payload.operator)
+            }
+            if (!content.hasValidOperator || typeof content.payload.value !== "string"
                     || content.payload.value.trim().length === 0) {
                 return qsTr("CALC data unavailable")
             }

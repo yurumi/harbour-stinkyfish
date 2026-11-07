@@ -56,6 +56,7 @@ DISTFILES += \
     qml/delegates/row-content/UnknownRowContent.qml \
     qml/delegates/node-forms/NoteForm.qml \
     qml/delegates/node-forms/TodoForm.qml \
+    qml/delegates/node-forms/CalcForm.qml \
     qml/pages/AddNodePage.qml \
     qml/pages/EditNodePage.qml \
     qml/pages/SettingsPage.qml

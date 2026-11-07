@@ -4,6 +4,7 @@ from pathlib import Path
 import sqlite3
 from typing import Any, Callable, Dict, List
 
+from harbour_stinkyfish.calc_store import CalcStore
 from harbour_stinkyfish.database import default_database_path, open_database
 from harbour_stinkyfish.note_store import NoteStore
 from harbour_stinkyfish.node_store import NodeStore
@@ -14,6 +15,7 @@ DATABASE_PATH: Path = default_database_path()
 node_store: NodeStore = NodeStore(DATABASE_PATH)
 note_store: NoteStore = NoteStore(DATABASE_PATH)
 todo_store: TodoStore = TodoStore(DATABASE_PATH)
+calc_store: CalcStore = CalcStore(DATABASE_PATH)
 
 
 def _normalize_qml_integer(value: Any) -> Any:
@@ -81,6 +83,28 @@ def create_todo(
     )
 
 
+def create_calc(
+    parent_id: int,
+    title: str,
+    description: str,
+    operator: str,
+    value: str,
+    mode: int | float,
+) -> Dict[str, Any]:
+    """Create a CALC node and return its ID to QML."""
+    return _call_with_qml_result(
+        lambda: calc_store.create(
+            parent_id,
+            title,
+            description,
+            operator,
+            value,
+            _normalize_qml_integer(mode),
+        ),
+        result_key='node_id',
+    )
+
+
 def update_note(
     node_id: int,
     title: str,
@@ -108,6 +132,27 @@ def update_todo(
             description,
             _normalize_qml_integer(status) if status is not None else None,
             _normalize_qml_integer(mode) if mode is not None else None,
+        )
+    )
+
+
+def update_calc(
+    node_id: int,
+    title: str,
+    description: str,
+    operator: str,
+    value: str,
+    mode: int | float,
+) -> Dict[str, Any]:
+    """Update a CALC node and return a structured result to QML."""
+    return _call_with_qml_result(
+        lambda: calc_store.update(
+            node_id,
+            title,
+            description,
+            operator,
+            value,
+            _normalize_qml_integer(mode),
         )
     )
 

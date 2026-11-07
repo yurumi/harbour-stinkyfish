@@ -64,12 +64,20 @@ ApplicationWindow
         return _callPythonSync('create_todo', [parentId, title, description, status, mode])
     }
 
+    function createCalc(parentId, title, description, operator, value, mode) {
+        return _callPythonSync('create_calc', [parentId, title, description, operator, value, mode])
+    }
+
     function updateNote(nodeId, title, description, priority) {
         return _callPythonSync('update_note', [nodeId, title, description, priority])
     }
 
     function updateTodo(nodeId, title, description, status, mode) {
         return _callPythonSync('update_todo', [nodeId, title, description, status, mode])
+    }
+
+    function updateCalc(nodeId, title, description, operator, value, mode) {
+        return _callPythonSync('update_calc', [nodeId, title, description, operator, value, mode])
     }
 
     function deleteNode(nodeId) {

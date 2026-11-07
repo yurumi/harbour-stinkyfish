@@ -10,6 +10,7 @@ from harbour_stinkyfish.database import (
     initialize_database,
     open_database,
 )
+from harbour_stinkyfish.calc_store import enrich_calc_payload
 from harbour_stinkyfish.todo_store import enrich_todo_payload
 
 
@@ -44,7 +45,9 @@ class NodeRecord:
 
 _NODE_PAYLOAD_SPECS: Dict[str, NodePayloadSpec] = {
     'TODO': NodePayloadSpec('NodeDataTodo', 'todo', ('status',), enrich_todo_payload),
-    'CALC': NodePayloadSpec('NodeDataCalc', 'calc', ('operator', 'value')),
+    'CALC': NodePayloadSpec(
+        'NodeDataCalc', 'calc', ('operator', 'value'), enrich_calc_payload
+    ),
 }
 
 

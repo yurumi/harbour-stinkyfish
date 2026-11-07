@@ -15,17 +15,22 @@ types while unknown nodes remain safe and visible.
 - Refresh the correct parent list after successful create/edit and preserve
   page-per-parent navigation.
 - Keep common delete behavior available for all types.
-- Remove or leave disabled legacy selection, cut/paste, and reordering entry
-  points; do not expand their scope.
-- Run complete backend and target-kit regression validation and update the
-  prototype handoff with the production implementation outcome if appropriate.
+- Run complete backend and target-kit regression validation.
+
+## Deferred / out of scope
+
+- Visible save-error presentation is deferred to a future ticket/session.
+- Selection, cut/paste, and reordering are future features; do not remove or
+  implement their existing entry points as part of this ticket.
+- The prototype handoff documents the prototype and does not need a production
+  implementation update.
 
 ## Acceptance criteria
 
 - Emulator edit action opens the matching editor for NOTE, TODO, and CALC; an
   unknown node has no type-specific editor action.
 - Successful saves refresh the current page and preserve sibling order and
-  scroll/navigation context; failed saves remain visible and report the error.
+  scroll/navigation context.
 - Full interaction pass covers mixed root list, long descriptions, scrolling,
   nested children, back, create/edit each supported type, delete each supported
   type, and unknown fallback/open/delete.

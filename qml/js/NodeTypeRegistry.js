@@ -16,7 +16,7 @@ var nodeTypeDefinitions = [
     {
         "type": "CALC",
         "label": "CALC",
-        "formComponent": "",
+        "formComponent": "CalcForm.qml",
         "rowContentComponent": "CalcRowContent.qml"
     }
 ]

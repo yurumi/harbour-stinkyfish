@@ -4,6 +4,7 @@ import pytest
 
 from harbour_stinkyfish.node_store import NodeStore
 from harbour_stinkyfish.note_store import NoteStore
+from harbour_stinkyfish.calc_store import CalcStore
 from harbour_stinkyfish.todo_store import TodoStore
 
 
@@ -105,11 +106,22 @@ def test_node_reads_return_nested_type_payload_for_mixed_siblings(tmp_path):
         for node in children
     ] == [
         (12, 'NOTE', 0, {}, 2),
-        (13, 'CALC', 0, {'operator': '+', 'value': '42'}, 0),
+        (
+            13,
+            'CALC',
+            0,
+            {
+                'operator': '+',
+                'value': '42',
+                'result_state': 'valid',
+                'result': '42',
+            },
+            0,
+        ),
         (14, 'FUTURE_KIND', 0, {}, 0),
         (11, 'TODO', 1, {'status': 3, 'progress_mode': 1, 'progress': 0}, 0),
         (15, 'TODO', 0, {'progress_mode': 0}, 0),
-        (16, 'CALC', 0, {}, 0),
+        (16, 'CALC', 0, {'result_state': 'invalid'}, 0),
     ]
 
     todo = store.node_by_id(11)
@@ -140,10 +152,23 @@ def test_node_reads_return_nested_type_payload_for_mixed_siblings(tmp_path):
         calc['mode'],
         calc['num_children'],
         calc['payload'],
-    ) == (13, 7, 'CALC', 'Calc with data', 0, 0, {'operator': '+', 'value': '42'})
+    ) == (
+        13,
+        7,
+        'CALC',
+        'Calc with data',
+        0,
+        0,
+        {
+            'operator': '+',
+            'value': '42',
+            'result_state': 'valid',
+            'result': '42',
+        },
+    )
 
     assert store.node_by_id(15)['payload'] == {'progress_mode': 0}
-    assert store.node_by_id(16)['payload'] == {}
+    assert store.node_by_id(16)['payload'] == {'result_state': 'invalid'}
 
 
 def test_node_by_id_returns_parent_metadata_and_child_count(tmp_path):
@@ -203,6 +228,159 @@ def test_automatic_todo_aggregates_todo_children_and_ignores_other_types(tmp_pat
         'status': 15,
         'progress_mode': 1,
         'progress': 50,
+    }
+
+
+def test_calc_store_rolls_back_create_when_typed_insert_fails(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    calc_store = CalcStore(database_path)
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            'CREATE TRIGGER reject_calc_data BEFORE INSERT ON NodeDataCalc '
+            "BEGIN SELECT RAISE(ABORT, 'CALC data rejected'); END"
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match='CALC data rejected'):
+        calc_store.create(0, 'Rejected CALC', '', '+', '3', mode=0)
+
+    assert store.children_of(0) == []
+
+
+def test_calc_store_rolls_back_update_when_typed_update_fails(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    calc_store = CalcStore(database_path)
+    calc_id = calc_store.create(0, 'Original CALC', 'Original', '+', '3', mode=0)
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            'CREATE TRIGGER reject_calc_update BEFORE UPDATE ON NodeDataCalc '
+            "BEGIN SELECT RAISE(ABORT, 'CALC update rejected'); END"
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match='CALC update rejected'):
+        calc_store.update(calc_id, 'Updated CALC', 'Updated', '*', '4', mode=0)
+
+    calc = store.node_by_id(calc_id)
+    assert (calc['title'], calc['description'], calc['payload']) == (
+        'Original CALC',
+        'Original',
+        {
+            'operator': '+',
+            'value': '3',
+            'result_state': 'valid',
+            'result': '3',
+        },
+    )
+
+
+def test_calc_store_rejects_unknown_operator_without_writing(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    calc_store = CalcStore(database_path)
+
+    with pytest.raises(ValueError, match='CALC operator'):
+        calc_store.create(0, 'Invalid CALC', '', '=', '3', mode=0)
+
+    assert store.children_of(0) == []
+
+
+def test_value_calc_read_exposes_rounded_display_result(tmp_path):
+    store = NodeStore(tmp_path / 'nodes.sqlite')
+    calc_id = CalcStore(store.database_path).create(
+        0, 'Value CALC', '', '+', '12.50000004', mode=0
+    )
+
+    calc = store.node_by_id(calc_id)
+
+    assert calc['payload'] == {
+        'operator': '+',
+        'value': '12.50000004',
+        'result_state': 'valid',
+        'result': '12.5',
+    }
+
+
+def test_evaluated_calc_folds_ordered_calc_children_from_zero(tmp_path):
+    store = NodeStore(tmp_path / 'nodes.sqlite')
+    calc_store = CalcStore(store.database_path)
+    root_id = calc_store.create(0, 'Evaluated CALC', '', '+', '', mode=1)
+    calc_store.create(root_id, 'Add', '', '+', '10', mode=0)
+    NoteStore(store.database_path).create(root_id, 'Ignored NOTE', '')
+    calc_store.create(root_id, 'Multiply', '', '*', '2', mode=0)
+    calc_store.create(root_id, 'Subtract', '', '-', '3', mode=0)
+
+    result = store.node_by_id(root_id)['payload']
+
+    assert result == {
+        'operator': '+',
+        'value': '',
+        'result_state': 'valid',
+        'result': '17',
+    }
+
+
+def test_invalid_calc_result_propagates_from_division_by_zero(tmp_path):
+    store = NodeStore(tmp_path / 'nodes.sqlite')
+    calc_store = CalcStore(store.database_path)
+    parent_id = calc_store.create(0, 'Parent', '', '+', '', mode=1)
+    calc_store.create(parent_id, 'Zero denominator', '', '+', '0', mode=0)
+    calc_store.create(parent_id, 'Divide by zero', '', '/', '0', mode=0)
+
+    assert store.node_by_id(parent_id)['payload'] == {
+        'operator': '+',
+        'value': '',
+        'result_state': 'invalid',
+    }
+
+
+def test_evaluated_child_contributes_its_computed_result_to_parent(tmp_path):
+    store = NodeStore(tmp_path / 'nodes.sqlite')
+    calc_store = CalcStore(store.database_path)
+    parent_id = calc_store.create(0, 'Parent', '', '+', '', mode=1)
+    calc_store.create(parent_id, 'Initial addend', '', '+', '5', mode=0)
+    child_id = calc_store.create(parent_id, 'Evaluated child', '', '*', '', mode=1)
+    calc_store.create(child_id, 'Child addend', '', '+', '4', mode=0)
+    calc_store.create(child_id, 'Child addend', '', '+', '3', mode=0)
+
+    assert store.node_by_id(child_id)['payload']['result'] == '7'
+    assert store.node_by_id(parent_id)['payload']['result'] == '35'
+
+
+def test_calc_mode_is_persisted_and_controls_value_vs_evaluated_result(tmp_path):
+    store = NodeStore(tmp_path / 'nodes.sqlite')
+    calc_store = CalcStore(store.database_path)
+    value_id = calc_store.create(0, 'Value', '', '+', '9', mode=0)
+    evaluated_id = calc_store.create(0, 'Evaluated', '', '+', '', mode=1)
+
+    assert store.node_by_id(value_id)['mode'] == 0
+    assert store.node_by_id(value_id)['payload']['result'] == '9'
+    assert store.node_by_id(evaluated_id)['mode'] == 1
+    assert store.node_by_id(evaluated_id)['payload']['result'] == '0'
+
+
+def test_evaluated_calc_update_persists_mode_without_moving_node(tmp_path):
+    store = NodeStore(tmp_path / 'nodes.sqlite')
+    calc_store = CalcStore(store.database_path)
+    calc_store.create(0, 'Sibling', '', '+', '2', mode=0)
+    calc_id = calc_store.create(0, 'Before', '', '+', '5', mode=0)
+
+    calc_store.update(calc_id, 'After', '', '/', '', mode=1)
+
+    calc = store.node_by_id(calc_id)
+    assert (calc['position'], calc['mode'], calc['payload']['result']) == (1, 1, '0')
+
+
+def test_invalid_numeric_value_produces_invalid_calc_result(tmp_path):
+    store = NodeStore(tmp_path / 'nodes.sqlite')
+    calc_id = CalcStore(store.database_path).create(
+        0, 'Invalid value CALC', '', '+', 'not a number', mode=0
+    )
+
+    assert store.node_by_id(calc_id)['payload'] == {
+        'operator': '+',
+        'value': 'not a number',
+        'result_state': 'invalid',
     }
 
 

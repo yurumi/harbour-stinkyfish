@@ -29,6 +29,58 @@ def test_note_write_results_are_returned_to_qml(entry_point):
     assert update_result == {'success': True}
 
 
+def test_calc_create_and_update_results_are_returned_to_qml(entry_point):
+    first_result = entry_point.create_note(0, 'First note', '')
+    create_result = entry_point.create_calc(
+        0,
+        'Initial calculation',
+        'Description',
+        '+',
+        '12.5',
+        0,
+    )
+
+    update_result = entry_point.update_calc(
+        create_result['node_id'],
+        'Updated calculation',
+        'Updated description',
+        '*',
+        '',
+        1,
+    )
+
+    assert first_result == {'success': True, 'node_id': 1}
+    assert create_result == {'success': True, 'node_id': 2}
+    assert update_result == {'success': True}
+    assert [
+        (node['position'], node['type'], node['title'], node['mode'], node['payload'])
+        for node in entry_point.children_of(0)
+    ] == [
+        (0, 'NOTE', 'First note', 0, {}),
+        (
+            1,
+            'CALC',
+            'Updated calculation',
+            1,
+            {
+                'operator': '*',
+                'value': '',
+                'result_state': 'valid',
+                'result': '0',
+            },
+        ),
+    ]
+
+
+def test_calc_entry_points_normalize_qml_mode(entry_point):
+    create_result = entry_point.create_calc(0, 'Computed', '', '+', '', 1.0)
+
+    assert create_result == {'success': True, 'node_id': 1}
+    node = entry_point.node_by_id(create_result['node_id'])
+    assert node['mode'] == 1
+    assert node['payload']['result'] == '0'
+
+
 def test_todo_update_result_is_returned_to_qml(entry_point):
     create_result = entry_point.create_todo(0, 'First TODO', 'Before', status=35, mode=0)
 
