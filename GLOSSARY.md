@@ -13,6 +13,18 @@ The category of a node, such as NOTE, TODO, or CALC, which determines its meanin
 **Sibling order**:
 The order of nodes that share a parent; it is meaningful for both presentation and CALC evaluation.
 
+**Sibling reorder**:
+An operation that changes a node's position among its siblings without changing its parent.
+
+**Selection Mode**:
+An interaction mode scoped to one sibling list, where selected nodes can be reordered together or cut as a group.
+
+**Cut**:
+An operation that stages selected sibling nodes, together with their descendants, to become children of a destination node when pasted.
+
+**Pending cut**:
+A cut whose destination has not yet been applied; the staged nodes remain in their source sibling list until Paste succeeds or the cut is canceled.
+
 **TODO progress**:
 The manually set completion percentage of a TODO, from 0% to 100%.
 
