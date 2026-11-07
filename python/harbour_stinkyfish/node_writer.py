@@ -1,8 +1,11 @@
 """Shared transactional writes for node metadata and typed data."""
 
+from dataclasses import dataclass
 import sqlite3
 from pathlib import Path
 from typing import Any, Callable, Dict
+
+from harbour_stinkyfish.database import open_database
 
 
 TypeDataWriter = Callable[[sqlite3.Connection, int], None]
@@ -16,26 +19,29 @@ _METADATA_COLUMNS = {
 }
 
 
+@dataclass(frozen=True)
+class NodeMetadata:
+    parent_id: int
+    node_type: str
+    title: str
+    description: str
+    priority: int = 0
+    mode: int = 0
+
+
 class NodeWriter:
     def __init__(self, database_path: str | Path) -> None:
         self.database_path = Path(database_path)
 
     def create_node(
         self,
-        parent_id: int,
-        node_type: str,
-        title: str,
-        description: str,
-        priority: int,
-        mode: int,
+        metadata: NodeMetadata,
         write_type_data: TypeDataWriter,
     ) -> int:
-        connection = self._connect()
+        connection = open_database(self.database_path)
         try:
             with connection:
-                node_id = self._insert_node_metadata(
-                    connection, parent_id, node_type, title, description, priority, mode
-                )
+                node_id = self._insert_node_metadata(connection, metadata)
                 write_type_data(connection, node_id)
             return node_id
         finally:
@@ -48,7 +54,7 @@ class NodeWriter:
         metadata: Dict[str, Any],
         update_type_data: TypeDataUpdater | None = None,
     ) -> None:
-        connection = self._connect()
+        connection = open_database(self.database_path)
         try:
             with connection:
                 self._update_node_metadata(connection, node_id, node_type, metadata)
@@ -57,31 +63,30 @@ class NodeWriter:
         finally:
             connection.close()
 
-    def _connect(self) -> sqlite3.Connection:
-        if not self.database_path.is_file():
-            raise FileNotFoundError(f'Node database does not exist: {self.database_path}')
-        return sqlite3.connect(str(self.database_path))
-
     @staticmethod
     def _insert_node_metadata(
         connection: sqlite3.Connection,
-        parent_id: int,
-        node_type: str,
-        title: str,
-        description: str,
-        priority: int,
-        mode: int,
+        metadata: NodeMetadata,
     ) -> int:
         position = connection.execute(
             'SELECT COALESCE(MAX(position), -1) + 1 '
             'FROM NodeMetaData WHERE parentId = ?',
-            (parent_id,),
+            (metadata.parent_id,),
         ).fetchone()[0]
         cursor = connection.execute(
             'INSERT INTO NodeMetaData '
             '(parentId, position, type, title, description, priority, due_date, mode) '
             'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            (parent_id, position, node_type, title, description, priority, '', mode),
+            (
+                metadata.parent_id,
+                position,
+                metadata.node_type,
+                metadata.title,
+                metadata.description,
+                metadata.priority,
+                '',
+                metadata.mode,
+            ),
         )
         node_id = cursor.lastrowid
         if node_id is None:

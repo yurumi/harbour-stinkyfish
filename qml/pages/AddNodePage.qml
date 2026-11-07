@@ -3,35 +3,113 @@ import Sailfish.Silica 1.0
 
 import "../js/NodeTypeRegistry.js" as NodeTypeRegistry
 
-Page {
-    id: addNodePage
+Dialog {
+    id: addNodeDialog
 
     property int parentNodeId: -1
+    property int initialTypeIndex: 0
     property var availableNodeTypes: NodeTypeRegistry.nodeTypeDefinitions
+    readonly property var selectedTypeDefinition: (
+        typeCombo.currentIndex >= 0
+        && typeCombo.currentIndex < availableNodeTypes.length
+    ) ? availableNodeTypes[typeCombo.currentIndex] : null
 
-    SilicaListView {
-        anchors.fill: parent
-        model: addNodePage.availableNodeTypes
+    canAccept: titleField.text.length > 0
+               && nodeFormLoader.item !== null
+               && nodeFormLoader.item.isValid
 
-        header: PageHeader {
-            title: qsTr("Add node")
+    function createNode() {
+        if (!nodeFormLoader.item) {
+            return false
         }
+        var result = nodeFormLoader.item.createNode(
+                    parentNodeId,
+                    titleField.text,
+                    descriptionField.text
+                )
+        if (!result || result.success !== true) {
+            console.log('[Python node create failed]: '
+                        + (result && result.error ? result.error : 'Unknown error'))
+            return false
+        }
+        return true
+    }
 
-        delegate: ListItem {
+    function createSibling() {
+        if (!createNode()) {
+            return
+        }
+        pageStack.replace(Qt.resolvedUrl('AddNodePage.qml'), {
+            'parentNodeId': parentNodeId,
+            'initialTypeIndex': typeCombo.currentIndex
+        })
+    }
+
+    onAccepted: createNode()
+
+    SilicaFlickable {
+        anchors.fill: parent
+        contentWidth: parent.width
+        contentHeight: componentsColumn.height
+
+        Column {
+            id: componentsColumn
             width: parent.width
-            contentHeight: Theme.itemSizeMedium
+            spacing: Theme.paddingLarge
 
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                x: Theme.horizontalPageMargin
-                text: modelData.label
-                color: parent.highlighted ? Theme.highlightColor : Theme.primaryColor
+            DialogHeader {
+                acceptText: qsTr('Save')
+                title: qsTr('New node')
             }
 
-            onClicked: pageStack.push(
-                           Qt.resolvedUrl(modelData.createPage),
-                           { "parentNodeId": addNodePage.parentNodeId }
-                       )
+            Button {
+                text: qsTr('Save + Add Sibling')
+                enabled: addNodeDialog.canAccept
+                onClicked: createSibling()
+            }
+
+            ComboBox {
+                id: typeCombo
+                width: parent.width
+                label: qsTr('Node type')
+                currentIndex: addNodeDialog.initialTypeIndex
+
+                menu: ContextMenu {
+                    Repeater {
+                        model: addNodeDialog.availableNodeTypes
+                        MenuItem { text: modelData.label }
+                    }
+                }
+            }
+
+            TextField {
+                id: titleField
+                width: parent.width
+                placeholderText: qsTr('Node title')
+                label: qsTr('Title')
+                focus: true
+                EnterKey.enabled: text.length > 0
+                EnterKey.iconSource: 'image://theme/icon-m-enter-next'
+                EnterKey.onClicked: descriptionField.focus = true
+            }
+
+            TextField {
+                id: descriptionField
+                width: parent.width
+                placeholderText: qsTr('Node description')
+                label: qsTr('Description')
+            }
+
+            Loader {
+                id: nodeFormLoader
+                width: parent.width
+                source: addNodeDialog.selectedTypeDefinition
+                        && addNodeDialog.selectedTypeDefinition.formComponent.length > 0
+                        ? Qt.resolvedUrl('../delegates/node-forms/'
+                                         + addNodeDialog.selectedTypeDefinition.formComponent)
+                        : ''
+                height: item ? item.implicitHeight : 0
+            }
         }
 
         VerticalScrollDecorator { }

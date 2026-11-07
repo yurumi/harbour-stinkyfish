@@ -107,7 +107,7 @@ def test_node_reads_return_nested_type_payload_for_mixed_siblings(tmp_path):
         (12, 'NOTE', 0, {}, 2),
         (13, 'CALC', 0, {'operator': '+', 'value': '42'}, 0),
         (14, 'FUTURE_KIND', 0, {}, 0),
-        (11, 'TODO', 1, {'status': 3, 'progress_mode': 1}, 0),
+        (11, 'TODO', 1, {'status': 3, 'progress_mode': 1, 'progress': 0}, 0),
         (15, 'TODO', 0, {'progress_mode': 0}, 0),
         (16, 'CALC', 0, {}, 0),
     ]
@@ -128,7 +128,7 @@ def test_node_reads_return_nested_type_payload_for_mixed_siblings(tmp_path):
         'Todo with data',
         1,
         0,
-        {'status': 3, 'progress_mode': 1},
+        {'status': 3, 'progress_mode': 1, 'progress': 0},
     )
 
     calc = store.node_by_id(13)
@@ -176,7 +176,34 @@ def test_todo_progress_mode_is_exposed_in_type_specific_payload(tmp_path):
     todo = store.node_by_id(todo_id)
 
     assert todo['mode'] == 1
-    assert todo['payload'] == {'status': 20, 'progress_mode': 1}
+    assert todo['payload'] == {'status': 20, 'progress_mode': 1, 'progress': 0}
+
+
+def test_automatic_todo_aggregates_todo_children_and_ignores_other_types(tmp_path):
+    store = NodeStore(tmp_path / 'nodes.sqlite')
+    note_store = NoteStore(store.database_path)
+    todo_store = TodoStore(store.database_path)
+
+    parent_todo_id = todo_store.create(0, 'Parent TODO', '', status=15, mode=1)
+    todo_store.create(parent_todo_id, 'Manual child 1', '', status=25, mode=0)
+    note_store.create(parent_todo_id, 'Ignored NOTE child', '')
+    nested_auto_id = todo_store.create(parent_todo_id, 'Nested auto child', '', status=10, mode=1)
+    todo_store.create(nested_auto_id, 'Grandchild 1', '', status=50, mode=0)
+    todo_store.create(nested_auto_id, 'Grandchild 2', '', status=100, mode=0)
+
+    parent_todo = store.node_by_id(parent_todo_id)
+    root_children = store.children_of(0)
+
+    assert parent_todo['payload'] == {
+        'status': 15,
+        'progress_mode': 1,
+        'progress': 50,
+    }
+    assert root_children[0]['payload'] == {
+        'status': 15,
+        'progress_mode': 1,
+        'progress': 50,
+    }
 
 
 def test_create_note_appends_and_is_retrievable(tmp_path):
@@ -227,6 +254,9 @@ def test_create_todo_appends_and_persists_typed_data(tmp_path, status, mode):
     note_id = note_store.create(0, 'Existing note', '')
 
     todo_id = todo_store.create(0, 'New TODO', 'Description', status=status, mode=mode)
+    expected_payload = {'status': status, 'progress_mode': mode}
+    if mode == 1:
+        expected_payload['progress'] = 0
 
     assert [
         (node['id'], node['position'], node['type'], node['title'], node['mode'], node['payload'])
@@ -239,7 +269,7 @@ def test_create_todo_appends_and_persists_typed_data(tmp_path, status, mode):
             'TODO',
             'New TODO',
             mode,
-            {'status': status, 'progress_mode': mode},
+            expected_payload,
         ),
     ]
 
@@ -341,7 +371,7 @@ def test_update_todo_changes_fields_without_moving_or_resetting_data(tmp_path):
             'Updated TODO',
             'Updated description',
             1,
-            {'status': 35, 'progress_mode': 1},
+            {'status': 35, 'progress_mode': 1, 'progress': 0},
         ),
     ]
 
@@ -355,7 +385,7 @@ def test_update_todo_persists_status_and_progress_mode(tmp_path):
 
     todo = store.node_by_id(todo_id)
     assert todo['mode'] == 1
-    assert todo['payload'] == {'status': 100, 'progress_mode': 1}
+    assert todo['payload'] == {'status': 100, 'progress_mode': 1, 'progress': 0}
 
 
 def test_update_todo_can_change_one_typed_field_without_resetting_the_other(tmp_path):

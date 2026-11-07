@@ -1,6 +1,6 @@
 # Persist and edit TODO node data
 
-Status: ready-for-agent
+Status: implemented
 
 ## Goal
 
@@ -30,6 +30,12 @@ Complete the TODO vertical slice using the existing metadata schema and
 - Sailfish emulator can create and edit a TODO; after save and navigation, the
   updated title, description, status, mode, and child count are reflected.
 - NOTE behavior and the shared list remain functional.
+
+## Comments
+
+- Added `compute_progress` and `enrich_todo_payload` in `todo_store.py` and wired `NodePayloadSpec.enrich_payload` in `node_store.py` so automatic TODO nodes (`mode == 1`) derive `payload['progress']` from direct and nested TODO children while ignoring non-TODO children.
+- Updated `TodoRowContent.qml` to display `TODO · %1%` for both manual and automatic modes, distinguishing automatic mode with italic text (`font.italic: content.payload.progress_mode === 1`).
+- Added temporary-SQLite test coverage for automatic TODO progress aggregation over mixed child types. Full Python test suite passes (48 tests).
 
 ## Depends on
 

@@ -54,11 +54,10 @@ DISTFILES += \
     qml/delegates/row-content/TodoRowContent.qml \
     qml/delegates/row-content/CalcRowContent.qml \
     qml/delegates/row-content/UnknownRowContent.qml \
+    qml/delegates/node-forms/NoteForm.qml \
+    qml/delegates/node-forms/TodoForm.qml \
     qml/pages/AddNodePage.qml \
-    qml/pages/CreateNotePage.qml \
-    qml/pages/CreateTodoPage.qml \
-    qml/pages/EditNotePage.qml \
-    qml/pages/EditTodoPage.qml \
+    qml/pages/EditNodePage.qml \
     qml/pages/SettingsPage.qml
 
 # Install the Python backend beside the QML assets.

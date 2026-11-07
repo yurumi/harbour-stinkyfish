@@ -3,7 +3,17 @@
 import sqlite3
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Callable, Dict, List, Tuple
+
+from harbour_stinkyfish.database import (
+    TYPED_DATA_TABLES,
+    initialize_database,
+    open_database,
+)
+from harbour_stinkyfish.todo_store import enrich_todo_payload
+
+
+PayloadEnricher = Callable[[sqlite3.Connection, sqlite3.Row, Dict[str, Any]], None]
 
 
 @dataclass(frozen=True)
@@ -11,6 +21,7 @@ class NodePayloadSpec:
     table: str
     alias: str
     fields: Tuple[str, ...]
+    enrich_payload: PayloadEnricher | None = None
 
 
 @dataclass
@@ -28,14 +39,11 @@ class NodeRecord:
     payload: Dict[str, Any]
 
     def to_dict(self) -> Dict[str, Any]:
-        result = asdict(self)
-        if self.type == 'TODO':
-            result['payload']['progress_mode'] = self.mode
-        return result
+        return asdict(self)
 
 
 _NODE_PAYLOAD_SPECS: Dict[str, NodePayloadSpec] = {
-    'TODO': NodePayloadSpec('NodeDataTodo', 'todo', ('status',)),
+    'TODO': NodePayloadSpec('NodeDataTodo', 'todo', ('status',), enrich_todo_payload),
     'CALC': NodePayloadSpec('NodeDataCalc', 'calc', ('operator', 'value')),
 }
 
@@ -73,7 +81,10 @@ def _build_node_read_query() -> str:
     )
 
 
-def _node_record_from_row(row: sqlite3.Row) -> NodeRecord:
+def _node_record_from_row(
+    connection: sqlite3.Connection,
+    row: sqlite3.Row,
+) -> NodeRecord:
     row_type: str | None = row['type']
     payload: Dict[str, Any] = {}
     payload_spec: NodePayloadSpec | None = (
@@ -85,6 +96,8 @@ def _node_record_from_row(row: sqlite3.Row) -> NodeRecord:
             value: Any = row[f'{alias}_{field}']
             if value is not None:
                 payload[field] = value
+        if payload_spec.enrich_payload is not None:
+            payload_spec.enrich_payload(connection, row, payload)
 
     return NodeRecord(
         id=row['id'],
@@ -105,66 +118,25 @@ class NodeStore:
     def __init__(self, database_path: str | Path) -> None:
         self.database_path = Path(database_path)
         if not self.database_path.is_file():
-            self._initialize_database()
-
-    def _initialize_database(self) -> None:
-        self.database_path.parent.mkdir(parents=True, exist_ok=True)
-        connection: sqlite3.Connection = sqlite3.connect(str(self.database_path))
-        try:
-            with connection:
-                connection.execute(
-                    'CREATE TABLE IF NOT EXISTS NodeMetaData ('
-                    'id INTEGER PRIMARY KEY, '
-                    'parentId INTEGER, '
-                    'position INTEGER, '
-                    'type TEXT, '
-                    'title TEXT, '
-                    'description TEXT, '
-                    'priority INTEGER, '
-                    'due_date DATETIME, '
-                    'mode INTEGER)'
-                )
-                connection.execute(
-                    'CREATE TABLE IF NOT EXISTS NodeDataNote ('
-                    'refId INTEGER NOT NULL, '
-                    'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
-                )
-                connection.execute(
-                    'CREATE TABLE IF NOT EXISTS NodeDataTodo ('
-                    'refId INTEGER NOT NULL, '
-                    'status INTEGER, '
-                    'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
-                )
-                connection.execute(
-                    'CREATE TABLE IF NOT EXISTS NodeDataCalc ('
-                    'refId INTEGER NOT NULL, '
-                    'operator TEXT, '
-                    'value TEXT, '
-                    'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
-                )
-        finally:
-            connection.close()
+            initialize_database(self.database_path)
 
     def _read_node_records(
         self,
         where_clause: str,
         parameters: Tuple[int, ...],
     ) -> List[Dict[str, Any]]:
-        if not self.database_path.is_file():
-            raise FileNotFoundError(f'Node database does not exist: {self.database_path}')
-
-        connection_uri: str = f'{self.database_path.resolve().as_uri()}?mode=ro'
-        connection: sqlite3.Connection = sqlite3.connect(connection_uri, uri=True)
-        connection.row_factory = sqlite3.Row
+        connection: sqlite3.Connection = open_database(
+            self.database_path,
+            read_only=True,
+        )
         try:
             rows: List[sqlite3.Row] = connection.execute(
                 _build_node_read_query() + where_clause,
                 parameters,
             ).fetchall()
+            return [_node_record_from_row(connection, row).to_dict() for row in rows]
         finally:
             connection.close()
-
-        return [_node_record_from_row(row).to_dict() for row in rows]
 
     def children_of(self, parent_id: int) -> List[Dict[str, Any]]:
         return self._read_node_records(
@@ -180,10 +152,7 @@ class NodeStore:
         return records[0] if records else None
 
     def delete_node(self, node_id: int) -> None:
-        if not self.database_path.is_file():
-            raise FileNotFoundError(f'Node database does not exist: {self.database_path}')
-
-        connection: sqlite3.Connection = sqlite3.connect(str(self.database_path))
+        connection: sqlite3.Connection = open_database(self.database_path)
         try:
             with connection:
                 rows: List[sqlite3.Row] = connection.execute(
@@ -201,7 +170,7 @@ class NodeStore:
                     return
 
                 placeholders: str = ', '.join('?' for _ in node_ids)
-                for table in ('NodeDataNote', 'NodeDataTodo', 'NodeDataCalc'):
+                for table in TYPED_DATA_TABLES:
                     connection.execute(
                         f'DELETE FROM {table} WHERE refId IN ({placeholders})',
                         node_ids,

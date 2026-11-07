@@ -44,7 +44,7 @@ def test_todo_update_result_is_returned_to_qml(entry_point):
     todo = entry_point.children_of(0)[0]
     assert todo['title'] == 'Updated TODO'
     assert todo['description'] == 'After'
-    assert todo['payload'] == {'status': 100, 'progress_mode': 1}
+    assert todo['payload'] == {'status': 100, 'progress_mode': 1, 'progress': 0}
 
 
 @pytest.mark.parametrize(('status', 'mode', 'error_message'), [
@@ -71,17 +71,20 @@ def test_todo_create_result_is_returned_to_qml(entry_point):
 
     assert result == {'success': True, 'node_id': 1}
     todo = entry_point.children_of(0)[0]
-    assert todo['payload'] == {'status': 35, 'progress_mode': 1}
+    assert todo['payload'] == {'status': 35, 'progress_mode': 1, 'progress': 0}
     assert todo['mode'] == 1
 
 
 @pytest.mark.parametrize(('status', 'mode'), [(35.0, 1.0), (0.0, 0.0), (100.0, 1.0)])
 def test_todo_create_normalizes_integral_qml_numbers(entry_point, status, mode):
     result = entry_point.create_todo(0, 'First TODO', '', status=status, mode=mode)
+    expected_payload = {'status': int(status), 'progress_mode': int(mode)}
+    if int(mode) == 1:
+        expected_payload['progress'] = 0
 
     assert result == {'success': True, 'node_id': 1}
     todo = entry_point.children_of(0)[0]
-    assert todo['payload'] == {'status': int(status), 'progress_mode': int(mode)}
+    assert todo['payload'] == expected_payload
     assert todo['mode'] == int(mode)
 
 

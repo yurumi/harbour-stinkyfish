@@ -4,14 +4,20 @@ var nodeTypeDefinitions = [
     {
         "type": "NOTE",
         "label": "NOTE",
-        "createPage": "CreateNotePage.qml",
-        "editPage": "EditNotePage.qml"
+        "formComponent": "NoteForm.qml",
+        "rowContentComponent": "NoteRowContent.qml"
     },
     {
         "type": "TODO",
         "label": "TODO",
-        "createPage": "CreateTodoPage.qml",
-        "editPage": "EditTodoPage.qml"
+        "formComponent": "TodoForm.qml",
+        "rowContentComponent": "TodoRowContent.qml"
+    },
+    {
+        "type": "CALC",
+        "label": "CALC",
+        "formComponent": "",
+        "rowContentComponent": "CalcRowContent.qml"
     }
 ]
 
@@ -22,4 +28,11 @@ function definitionForType(nodeType) {
         }
     }
     return null
+}
+
+function rowContentComponentForType(nodeType) {
+    var definition = definitionForType(nodeType)
+    return definition && definition.rowContentComponent
+            ? definition.rowContentComponent
+            : "UnknownRowContent.qml"
 }

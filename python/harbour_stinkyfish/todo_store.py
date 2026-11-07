@@ -2,9 +2,13 @@
 
 import sqlite3
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List
 
-from harbour_stinkyfish.node_writer import NodeWriter
+from harbour_stinkyfish.node_writer import NodeMetadata, NodeWriter
+
+
+MANUAL_PROGRESS_MODE: int = 0
+COMPUTED_PROGRESS_MODE: int = 1
 
 
 def _validate_status(status: int) -> None:
@@ -13,8 +17,52 @@ def _validate_status(status: int) -> None:
 
 
 def _validate_mode(mode: int) -> None:
-    if isinstance(mode, bool) or not isinstance(mode, int) or mode not in (0, 1):
+    if (
+        isinstance(mode, bool)
+        or not isinstance(mode, int)
+        or mode not in (MANUAL_PROGRESS_MODE, COMPUTED_PROGRESS_MODE)
+    ):
         raise ValueError('TODO mode must be 0 (manual) or 1 (automatic)')
+
+
+def compute_progress(
+    connection: sqlite3.Connection,
+    node_id: int,
+) -> int:
+    rows: List[sqlite3.Row] = connection.execute(
+        'SELECT node.id, node.mode, todo.status '
+        'FROM NodeMetaData AS node '
+        'LEFT JOIN NodeDataTodo AS todo ON todo.refId = node.id '
+        'WHERE node.parentId = ? AND node.type = \'TODO\' '
+        'ORDER BY node.position',
+        (node_id,),
+    ).fetchall()
+    sum_progress: float = 0.0
+    todo_count: int = 0
+    for row in rows:
+        if row['mode'] == COMPUTED_PROGRESS_MODE:
+            child_progress: int = compute_progress(connection, row['id'])
+        else:
+            status: Any = row['status']
+            if status is None:
+                continue
+            child_progress = status
+        sum_progress += child_progress
+        todo_count += 1
+
+    if todo_count == 0:
+        return 0
+    return int(round(sum_progress / todo_count))
+
+
+def enrich_todo_payload(
+    connection: sqlite3.Connection,
+    row: sqlite3.Row,
+    payload: Dict[str, Any],
+) -> None:
+    payload['progress_mode'] = row['mode']
+    if row['mode'] == COMPUTED_PROGRESS_MODE:
+        payload['progress'] = compute_progress(connection, row['id'])
 
 
 class TodoStore:
@@ -27,17 +75,19 @@ class TodoStore:
         title: str,
         description: str,
         status: int = 0,
-        mode: int = 0,
+        mode: int = MANUAL_PROGRESS_MODE,
     ) -> int:
         _validate_status(status)
         _validate_mode(mode)
+        metadata = NodeMetadata(
+            parent_id=parent_id,
+            node_type='TODO',
+            title=title,
+            description=description,
+            mode=mode,
+        )
         return self.writer.create_node(
-            parent_id,
-            'TODO',
-            title,
-            description,
-            0,
-            mode,
+            metadata,
             lambda connection, node_id: self._insert_todo_data(
                 connection, node_id, status
             ),

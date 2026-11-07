@@ -2,7 +2,6 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 
 import "../js/NodeTypeRegistry.js" as NodeTypeRegistry
-import "row-content"
 
 ListItem {
     id: row
@@ -10,13 +9,18 @@ ListItem {
     property var nodeData: null
     readonly property var typeDefinition: NodeTypeRegistry.definitionForType(
                                                nodeData ? nodeData.type : "")
-    readonly property bool canEdit: typeDefinition && typeDefinition.editPage !== undefined
+    readonly property bool canEdit: typeDefinition !== null && typeDefinition.formComponent !== undefined
     property string actionError: ""
     signal openRequested()
     signal deleteRequested()
 
     contentHeight: contentColumn.implicitHeight + Theme.paddingMedium * 2
     onClicked: row.openRequested()
+    onNodeDataChanged: {
+        if (typedContent.item) {
+            typedContent.item.nodeData = nodeData
+        }
+    }
 
     menu: ContextMenu {
         hasContent: true
@@ -25,7 +29,7 @@ ListItem {
             text: qsTr("Edit")
             visible: row.canEdit
             onClicked: pageStack.push(
-                           Qt.resolvedUrl("../pages/" + row.typeDefinition.editPage),
+                           Qt.resolvedUrl("../pages/EditNodePage.qml"),
                            {
                                "nodeId": row.nodeData.id,
                                "nodeData": row.nodeData
@@ -44,39 +48,6 @@ ListItem {
 
     RemorseItem {
         id: deleteRemorse
-    }
-
-    function contentComponentForType(nodeType) {
-        if (nodeType === "NOTE") {
-            return noteContentComponent
-        }
-        if (nodeType === "TODO") {
-            return todoContentComponent
-        }
-        if (nodeType === "CALC") {
-            return calcContentComponent
-        }
-        return unknownContentComponent
-    }
-
-    Component {
-        id: noteContentComponent
-        NoteRowContent { nodeData: row.nodeData }
-    }
-
-    Component {
-        id: todoContentComponent
-        TodoRowContent { nodeData: row.nodeData }
-    }
-
-    Component {
-        id: calcContentComponent
-        CalcRowContent { nodeData: row.nodeData }
-    }
-
-    Component {
-        id: unknownContentComponent
-        UnknownRowContent { nodeData: row.nodeData }
     }
 
     Rectangle {
@@ -104,8 +75,18 @@ ListItem {
         Loader {
             id: typedContent
             width: parent.width
-            sourceComponent: row.contentComponentForType(row.nodeData ? row.nodeData.type : "")
+            source: Qt.resolvedUrl(
+                        "row-content/"
+                        + NodeTypeRegistry.rowContentComponentForType(
+                            row.nodeData ? row.nodeData.type : ""
+                        )
+                    )
             height: item ? item.implicitHeight : 0
+            onLoaded: {
+                if (item) {
+                    item.nodeData = row.nodeData
+                }
+            }
         }
 
         Label {

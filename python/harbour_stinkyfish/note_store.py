@@ -4,7 +4,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any, Dict
 
-from harbour_stinkyfish.node_writer import NodeWriter
+from harbour_stinkyfish.node_writer import NodeMetadata, NodeWriter
 
 
 class NoteStore:
@@ -18,15 +18,14 @@ class NoteStore:
         description: str,
         priority: int = 0,
     ) -> int:
-        return self.writer.create_node(
-            parent_id,
-            'NOTE',
-            title,
-            description,
-            priority,
-            0,
-            self._insert_note_data,
+        metadata = NodeMetadata(
+            parent_id=parent_id,
+            node_type='NOTE',
+            title=title,
+            description=description,
+            priority=priority,
         )
+        return self.writer.create_node(metadata, self._insert_note_data)
 
     def update(
         self,
