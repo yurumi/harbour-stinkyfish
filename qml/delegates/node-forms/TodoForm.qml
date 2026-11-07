@@ -39,12 +39,11 @@ Column {
     }
 
     function updateNode(nodeId, nodeData, title, description) {
-        var shouldUpdateStatus = hasValidStatus && !automaticProgressSwitch.checked
         return appWindow.updateTodo(
                     nodeId,
                     title,
                     description,
-                    shouldUpdateStatus ? Math.round(progressSlider.value) : null,
+                    Math.round(progressSlider.value),
                     hasValidProgressMode ? (automaticProgressSwitch.checked ? 1 : 0) : null
                 )
     }

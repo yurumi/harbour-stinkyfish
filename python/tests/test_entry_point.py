@@ -99,6 +99,22 @@ def test_todo_update_result_is_returned_to_qml(entry_point):
     assert todo['payload'] == {'status': 100, 'progress_mode': 1, 'progress': 0}
 
 
+def test_automatic_todo_edit_preserves_numeric_status(entry_point):
+    create_result = entry_point.create_todo(0, 'Automatic TODO', '', status=35, mode=1)
+
+    update_result = entry_point.update_todo(
+        create_result['node_id'],
+        'Edited automatic TODO',
+        '',
+        status=35,
+        mode=1,
+    )
+
+    todo = entry_point.node_by_id(create_result['node_id'])
+    assert update_result == {'success': True}
+    assert todo['payload'] == {'status': 35, 'progress_mode': 1, 'progress': 0}
+
+
 @pytest.mark.parametrize(('status', 'mode', 'error_message'), [
     (35.5, 1.0, 'TODO status'),
     (35.0, 0.5, 'TODO mode'),

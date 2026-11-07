@@ -1,0 +1,56 @@
+#+title: Copy files to and from the Sailfish emulator
+
+Use the Sailfish SDK command-line tool (=sfdk=), which runs commands inside the
+configured emulator. On this workstation it is at =~/SailfishOS/bin/sfdk=.
+
+#+begin_src sh
+SFDK="$HOME/SailfishOS/bin/sfdk"
+"$SFDK" emulator status
+#+end_src
+
+=sfdk= starts the configured emulator when needed. Inside it, =$HOME= is usually
+=/home/defaultuser=. Check rather than assuming a =nemo= account or an IP address:
+
+#+begin_src sh
+"$SFDK" emulator exec -- sh -c 'printf "HOME=%s\nXDG_DATA_HOME=%s\n" "$HOME" "$XDG_DATA_HOME"'
+#+end_src
+
+* Copy a file from the host to the emulator
+
+This streams the local file to its destination. Create the parent directory
+first; quote paths containing spaces.
+
+#+begin_src sh
+"$SFDK" emulator exec -- sh -c 'mkdir -p "$HOME/target/dir" && cat > "$HOME/target/dir/file"' \
+  < ./local-file
+#+end_src
+
+* Copy a file from the emulator to the host
+
+#+begin_src sh
+"$SFDK" emulator exec -- cat /home/defaultuser/target/dir/file > ./local-copy
+#+end_src
+
+Use the actual emulator path if its home directory differs.
+
+* Before replacing app data
+
+Quit the app first so it closes open files. If the destination exists, back it
+up inside the emulator before copying over it:
+
+#+begin_src sh
+"$SFDK" emulator exec -- sh -c '
+  dest="$HOME/.local/share/harbour-stinkyfish/harbour-stinkyfish/data/stinkyfish.sqlite"
+  cp -p "$dest" "$dest.backup-$(date +%Y%m%d-%H%M%S)"
+'
+#+end_src
+
+The database path above is the app's default when =XDG_DATA_HOME= is unset. If
+it is set, the app uses
+=${XDG_DATA_HOME}/harbour-stinkyfish/harbour-stinkyfish/data/stinkyfish.sqlite=.
+
+Verify important files after copying. For SQLite, a quick integrity check is:
+
+#+begin_src sh
+"$SFDK" emulator exec -- python3 -c 'import sqlite3; c=sqlite3.connect("file:/home/defaultuser/.local/share/harbour-stinkyfish/harbour-stinkyfish/data/stinkyfish.sqlite?mode=ro", uri=True); print(c.execute("PRAGMA integrity_check").fetchone()[0]); c.close()'
+#+end_src

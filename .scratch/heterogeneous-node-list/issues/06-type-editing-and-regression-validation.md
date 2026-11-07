@@ -1,6 +1,6 @@
 # Integrate supported node editors and validate the full list
 
-Status: ready-for-agent
+Status: implemented
 
 ## Goal
 
@@ -33,7 +33,7 @@ types while unknown nodes remain safe and visible.
   scroll/navigation context.
 - Full interaction pass covers mixed root list, long descriptions, scrolling,
   nested children, back, create/edit each supported type, delete each supported
-  type, and unknown fallback/open/delete.
+  type, and unknown fallback/open/delete. Verified by the user in the emulator.
 - Existing data for all types remains intact with no migration/schema changes.
 - Full Python tests pass and the Sailfish OS 5.1.0.11 IDE build/run succeeds
   without new QML runtime warnings.
