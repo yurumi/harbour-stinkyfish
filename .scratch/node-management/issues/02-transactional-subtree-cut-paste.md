@@ -1,6 +1,6 @@
 # Add transactional subtree Cut/Paste operations
 
-Status: ready-for-agent
+Status: implemented
 
 ## Goal
 
@@ -29,3 +29,7 @@ Move one or more selected sibling subtrees under a destination node atomically, 
 ## Depends on
 
 - None.
+
+## Comments
+
+- Implemented `NodeStore.transfer_nodes_to_parent` with transactional source/destination renumbering, same-parent append behavior, destination/cycle validation, and a structured Python entry point. Temporary-SQLite tests cover mixed typed subtrees, source-order append, invalid requests, rollback, and moving every source child. Full Python suite passes (95 tests).

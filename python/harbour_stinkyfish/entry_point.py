@@ -50,6 +50,35 @@ def node_by_id(node_id: int) -> Dict[str, Any] | None:
     return node_store.node_by_id(node_id)
 
 
+def delete_node(node_id: int) -> Dict[str, Any]:
+    """Delete a node and its descendants, returning a result to QML."""
+    return _call_with_qml_result(lambda: node_store.delete_node(node_id))
+
+
+def move_nodes_in_direction(node_ids: List[int], direction: str) -> Dict[str, Any]:
+    """Move selected sibling nodes and return the change result to QML."""
+    return _call_with_qml_result(
+        lambda: node_store.move_nodes_in_direction(
+            [_normalize_qml_integer(node_id) for node_id in node_ids],
+            direction,
+        ),
+        result_key='changed',
+    )
+
+
+def transfer_nodes_to_parent(
+    node_ids: List[int],
+    destination_parent_id: int,
+) -> Dict[str, Any]:
+    """Transfer selected sibling subtrees and return the result to QML."""
+    return _call_with_qml_result(
+        lambda: node_store.transfer_nodes_to_parent(
+            [_normalize_qml_integer(node_id) for node_id in node_ids],
+            _normalize_qml_integer(destination_parent_id),
+        ),
+    )
+
+
 def create_note(
     parent_id: int,
     title: str,
@@ -155,35 +184,3 @@ def update_calc(
             _normalize_qml_integer(mode),
         )
     )
-
-
-def delete_node(node_id: int) -> Dict[str, Any]:
-    """Delete a node and its descendants, returning a result to QML."""
-    return _call_with_qml_result(lambda: node_store.delete_node(node_id))
-
-
-def move_nodes(node_ids: List[int], direction: str) -> Dict[str, Any]:
-    """Move selected sibling nodes and return the change result to QML."""
-    return _call_with_qml_result(
-        lambda: node_store.move_nodes(node_ids, direction),
-        result_key='changed',
-    )
-
-
-def read_python_database_sample() -> Dict[str, Any]:
-    """Read one node from the Python-owned database without writing."""
-    connection: sqlite3.Connection = open_database(DATABASE_PATH, read_only=True)
-    try:
-        row: Any = connection.execute(
-            'SELECT id, type, title FROM NodeMetaData ORDER BY id LIMIT 1'
-        ).fetchone()
-    finally:
-        connection.close()
-
-    if row is None:
-        return {'database_found': True, 'sample_node': None}
-
-    return {
-        'database_found': True,
-        'sample_node': {'id': row[0], 'type': row[1], 'title': row[2]},
-    }

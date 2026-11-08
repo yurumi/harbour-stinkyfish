@@ -1,6 +1,6 @@
 # Persist CALC data and evaluate CALC nodes
 
-Status: ready-for-agent
+Status: implemented
 
 ## Goal
 

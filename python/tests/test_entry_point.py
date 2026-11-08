@@ -201,7 +201,7 @@ def test_move_nodes_result_is_returned_to_qml(entry_point):
         for title in ['First', 'Second', 'Third']
     ]
 
-    result = entry_point.move_nodes([node_ids[0]], 'bottom')
+    result = entry_point.move_nodes_in_direction([node_ids[0]], 'bottom')
 
     assert result == {'success': True, 'changed': True}
     assert [node['id'] for node in entry_point.children_of(0)] == [
@@ -211,16 +211,60 @@ def test_move_nodes_result_is_returned_to_qml(entry_point):
     ]
 
 
+def test_move_nodes_normalizes_qml_integer_ids(entry_point):
+    node_ids = [
+        entry_point.create_note(0, title, '')['node_id']
+        for title in ['First', 'Second']
+    ]
+
+    result = entry_point.move_nodes_in_direction([float(node_ids[0])], 'bottom')
+
+    assert result == {'success': True, 'changed': True}
+    assert [node['id'] for node in entry_point.children_of(0)] == node_ids[::-1]
+
+
 def test_move_nodes_boundary_noop_is_returned_to_qml(entry_point):
     node_id = entry_point.create_note(0, 'Only node', '')['node_id']
 
-    result = entry_point.move_nodes([node_id], 'up')
+    result = entry_point.move_nodes_in_direction([node_id], 'up')
 
     assert result == {'success': True, 'changed': False}
 
 
 def test_move_nodes_failure_is_returned_to_qml(entry_point):
-    result = entry_point.move_nodes([999], 'up')
+    result = entry_point.move_nodes_in_direction([999], 'up')
+
+    assert result['success'] is False
+    assert 'exist' in result['error']
+
+
+def test_transfer_nodes_to_parent_result_is_returned_to_qml(entry_point):
+    source_id = entry_point.create_note(0, 'Source', '')['node_id']
+    destination_id = entry_point.create_note(0, 'Destination', '')['node_id']
+    moved_id = entry_point.create_note(source_id, 'Moved node', '')['node_id']
+
+    result = entry_point.transfer_nodes_to_parent([moved_id], destination_id)
+
+    assert result == {'success': True}
+    assert [node['id'] for node in entry_point.children_of(destination_id)] == [moved_id]
+
+
+def test_transfer_nodes_to_parent_normalizes_qml_integer_ids(entry_point):
+    source_id = entry_point.create_note(0, 'Source', '')['node_id']
+    destination_id = entry_point.create_note(0, 'Destination', '')['node_id']
+    moved_id = entry_point.create_note(source_id, 'Moved node', '')['node_id']
+
+    result = entry_point.transfer_nodes_to_parent(
+        [float(moved_id)],
+        float(destination_id),
+    )
+
+    assert result == {'success': True}
+    assert [node['id'] for node in entry_point.children_of(destination_id)] == [moved_id]
+
+
+def test_transfer_nodes_to_parent_failure_is_returned_to_qml(entry_point):
+    result = entry_point.transfer_nodes_to_parent([999], 0)
 
     assert result['success'] is False
     assert 'exist' in result['error']

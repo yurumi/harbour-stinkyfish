@@ -711,7 +711,7 @@ def test_move_nodes_reorders_selected_siblings(
     ]
     selected_ids = [nodes[index] for index in selected_indexes]
 
-    changed = store.move_nodes(selected_ids, direction)
+    changed = store.move_nodes_in_direction(selected_ids, direction)
 
     children = store.children_of(0)
     assert changed is (expected_titles != ['A', 'B', 'C', 'D'])
@@ -727,7 +727,7 @@ def test_move_nodes_preserves_parent_and_descendant_relationships(tmp_path):
     child_id = note_store.create(first_id, 'Child', '')
     second_id = note_store.create(0, 'Second', '')
 
-    assert store.move_nodes([first_id], 'bottom') is True
+    assert store.move_nodes_in_direction([first_id], 'bottom') is True
 
     assert [(node['id'], node['parent_id']) for node in store.children_of(0)] == [
         (second_id, 0),
@@ -757,7 +757,7 @@ def test_move_nodes_reorders_mixed_and_unknown_siblings(tmp_path):
         )
         node_ids.append(cursor.lastrowid)
 
-    assert store.move_nodes([node_ids[0], node_ids[2]], 'bottom') is True
+    assert store.move_nodes_in_direction([node_ids[0], node_ids[2]], 'bottom') is True
 
     assert [
         (node['id'], node['type'], node['position'])
@@ -793,7 +793,7 @@ def test_move_nodes_reorders_selected_mixed_and_unknown_siblings(tmp_path):
         )
         other_id = other_cursor.lastrowid
 
-    assert store.move_nodes([todo_id, unknown_id], 'top') is True
+    assert store.move_nodes_in_direction([todo_id, unknown_id], 'top') is True
 
     assert [
         (node['id'], node['type'], node['position'])
@@ -815,13 +815,170 @@ def test_move_nodes_updates_evaluated_calc_result(tmp_path):
     second_id = calc_store.create(evaluated_id, 'Multiply by two', '', '*', '2', mode=0)
     assert store.node_by_id(evaluated_id)['payload']['result'] == '6'
 
-    assert store.move_nodes([second_id], 'top') is True
+    assert store.move_nodes_in_direction([second_id], 'top') is True
 
     assert [node['id'] for node in store.children_of(evaluated_id)] == [
         second_id,
         first_id,
     ]
     assert store.node_by_id(evaluated_id)['payload']['result'] == '3'
+
+
+def test_transfer_nodes_to_parent_moves_mixed_subtrees_and_appends_in_source_order(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    todo_store = TodoStore(database_path)
+    calc_store = CalcStore(database_path)
+    source_parent_id = note_store.create(0, 'Source', '')
+    destination_parent_id = note_store.create(0, 'Destination', '')
+    first_id = todo_store.create(source_parent_id, 'TODO root', '', status=63)
+    note_store.create(first_id, 'TODO child', '')
+    grandchild_id = calc_store.create(first_id, 'CALC grandchild', '', '+', '2', mode=0)
+    second_id = calc_store.create(source_parent_id, 'CALC root', '', '*', '4', mode=0)
+    existing_child_id = calc_store.create(
+        destination_parent_id, 'Existing child', '', '+', '1', mode=0
+    )
+    last_source_id = note_store.create(source_parent_id, 'Remaining source', '')
+
+    store.transfer_nodes_to_parent([second_id, first_id], destination_parent_id)
+
+    assert [node['id'] for node in store.children_of(source_parent_id)] == [last_source_id]
+    moved_roots = store.children_of(destination_parent_id)
+    assert [node['id'] for node in moved_roots] == [
+        existing_child_id,
+        first_id,
+        second_id,
+    ]
+    assert [node['position'] for node in moved_roots] == [0, 1, 2]
+    assert moved_roots[1]['type'] == 'TODO'
+    assert moved_roots[1]['payload']['status'] == 63
+    assert moved_roots[2]['type'] == 'CALC'
+    assert moved_roots[2]['payload']['operator'] == '*'
+    assert moved_roots[2]['payload']['value'] == '4'
+    assert moved_roots[2]['payload']['result'] == '4'
+    assert store.children_of(first_id)[1]['id'] == grandchild_id
+    assert store.node_by_id(grandchild_id)['parent_id'] == first_id
+    assert [node['position'] for node in store.children_of(source_parent_id)] == [0]
+
+
+def test_transfer_nodes_to_parent_same_parent_appends_selected_roots(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    node_ids = [note_store.create(0, title, '') for title in ['A', 'B', 'C', 'D']]
+
+    store.transfer_nodes_to_parent([node_ids[0], node_ids[2]], 0)
+
+    assert [node['id'] for node in store.children_of(0)] == [
+        node_ids[1],
+        node_ids[3],
+        node_ids[0],
+        node_ids[2],
+    ]
+    assert [node['position'] for node in store.children_of(0)] == list(range(4))
+
+
+def test_transfer_nodes_to_parent_can_move_all_source_children(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    source_parent_id = note_store.create(0, 'Source', '')
+    destination_parent_id = note_store.create(0, 'Destination', '')
+    node_ids = [
+        note_store.create(source_parent_id, title, '')
+        for title in ['First', 'Second']
+    ]
+
+    store.transfer_nodes_to_parent(node_ids, destination_parent_id)
+
+    assert store.children_of(source_parent_id) == []
+    destination_children = store.children_of(destination_parent_id)
+    assert [node['id'] for node in destination_children] == node_ids
+    assert [node['position'] for node in destination_children] == [0, 1]
+
+
+@pytest.mark.parametrize(
+    ('selection', 'destination', 'error_message'),
+    [
+        ([1, 1], 2, 'unique'),
+        ([1, 99], 2, 'exist'),
+        ([1, 3], 2, 'same parent'),
+        ([1], 99, 'Destination parent does not exist'),
+        ([1], 1, 'Destination cannot'),
+        ([1], 3, 'Destination cannot'),
+        ([], 2, 'non-empty'),
+    ],
+)
+def test_transfer_nodes_to_parent_rejects_invalid_requests_without_writing(
+    tmp_path,
+    selection,
+    destination,
+    error_message,
+):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    first_id = note_store.create(0, 'First', '')
+    second_id = note_store.create(0, 'Second', '')
+    child_id = note_store.create(first_id, 'Child', '')
+    before = [
+        (node['id'], node['parent_id'], node['position'])
+        for parent_id in [0, first_id]
+        for node in store.children_of(parent_id)
+    ]
+    node_ids = [
+        {1: first_id, 2: second_id, 3: child_id}.get(node_id, node_id)
+        for node_id in selection
+    ]
+    destination_parent_id = {
+        1: first_id,
+        2: second_id,
+        3: child_id,
+    }.get(destination, destination)
+
+    with pytest.raises(ValueError, match=error_message):
+        store.transfer_nodes_to_parent(node_ids, destination_parent_id)
+
+    after = [
+        (node['id'], node['parent_id'], node['position'])
+        for parent_id in [0, first_id]
+        for node in store.children_of(parent_id)
+    ]
+    assert after == before
+
+
+def test_transfer_nodes_to_parent_rolls_back_source_when_destination_write_fails(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    source_parent_id = note_store.create(0, 'Source', '')
+    destination_parent_id = note_store.create(0, 'Destination', '')
+    first_id = note_store.create(source_parent_id, 'First', '')
+    second_id = note_store.create(source_parent_id, 'Second', '')
+    remaining_id = note_store.create(source_parent_id, 'Remaining', '')
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            'CREATE TRIGGER reject_move BEFORE UPDATE OF parentId '
+            'ON NodeMetaData '
+            "BEGIN SELECT RAISE(ABORT, 'parent update rejected'); END",
+        )
+
+    before = [
+        (node['id'], node['parent_id'], node['position'])
+        for parent_id in [source_parent_id, destination_parent_id]
+        for node in store.children_of(parent_id)
+    ]
+    with pytest.raises(sqlite3.IntegrityError, match='parent update rejected'):
+        store.transfer_nodes_to_parent([first_id, second_id], destination_parent_id)
+
+    after = [
+        (node['id'], node['parent_id'], node['position'])
+        for parent_id in [source_parent_id, destination_parent_id]
+        for node in store.children_of(parent_id)
+    ]
+    assert after == before
+    assert remaining_id in [node['id'] for node in store.children_of(source_parent_id)]
 
 
 @pytest.mark.parametrize(
@@ -857,7 +1014,7 @@ def test_move_nodes_rejects_invalid_requests_without_writing(
     ]
 
     with pytest.raises(ValueError, match=error_message):
-        store.move_nodes(resolved_node_ids, direction)
+        store.move_nodes_in_direction(resolved_node_ids, direction)
 
     after = [
         (node['id'], node['parent_id'], node['position'])
@@ -880,7 +1037,7 @@ def test_move_nodes_rolls_back_when_position_write_fails(tmp_path):
         )
 
     with pytest.raises(sqlite3.IntegrityError, match='position update rejected'):
-        store.move_nodes([node_ids[0]], 'bottom')
+        store.move_nodes_in_direction([node_ids[0]], 'bottom')
 
     assert [
         (node['id'], node['position']) for node in store.children_of(0)
