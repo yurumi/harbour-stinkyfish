@@ -1,6 +1,6 @@
 # Add transactional sibling reorder operations
 
-Status: ready-for-agent
+Status: resolved
 
 ## Goal
 
@@ -29,3 +29,7 @@ Persist single- and multi-node sibling reordering according to the agreed group 
 ## Depends on
 
 - None.
+
+## Comments
+
+- Implemented transactional sibling reordering through `NodeStore.move_nodes` and the Python entry point. Added SQLite coverage for movement rules, validation, rollback, mixed and unknown node types, and evaluated CALC results. Full Python test suite passes (82 tests). Test coverage commit: `016afd6`.

@@ -738,6 +738,92 @@ def test_move_nodes_preserves_parent_and_descendant_relationships(tmp_path):
     ]
 
 
+def test_move_nodes_reorders_mixed_and_unknown_siblings(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    todo_store = TodoStore(database_path)
+    node_ids = [
+        note_store.create(0, 'Note A', ''),
+        todo_store.create(0, 'TODO B', ''),
+        note_store.create(0, 'Note C', ''),
+    ]
+    with sqlite3.connect(database_path) as connection:
+        cursor = connection.execute(
+            'INSERT INTO NodeMetaData '
+            '(parentId, position, type, title, description, priority, due_date, mode) '
+            'VALUES (0, 3, ?, ?, ?, 0, ?, 0)',
+            ('FUTURE_KIND', 'Unknown D', '', ''),
+        )
+        node_ids.append(cursor.lastrowid)
+
+    assert store.move_nodes([node_ids[0], node_ids[2]], 'bottom') is True
+
+    assert [
+        (node['id'], node['type'], node['position'])
+        for node in store.children_of(0)
+    ] == [
+        (node_ids[1], 'TODO', 0),
+        (node_ids[3], 'FUTURE_KIND', 1),
+        (node_ids[0], 'NOTE', 2),
+        (node_ids[2], 'NOTE', 3),
+    ]
+
+
+def test_move_nodes_reorders_selected_mixed_and_unknown_siblings(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    todo_store = TodoStore(database_path)
+    note_id = note_store.create(0, 'Note', '')
+    todo_id = todo_store.create(0, 'TODO', '')
+    with sqlite3.connect(database_path) as connection:
+        unknown_cursor = connection.execute(
+            'INSERT INTO NodeMetaData '
+            '(parentId, position, type, title, description, priority, due_date, mode) '
+            'VALUES (0, 2, ?, ?, ?, 0, ?, 0)',
+            ('FUTURE_KIND', 'Unknown', '', ''),
+        )
+        unknown_id = unknown_cursor.lastrowid
+        other_cursor = connection.execute(
+            'INSERT INTO NodeMetaData '
+            '(parentId, position, type, title, description, priority, due_date, mode) '
+            'VALUES (0, 3, ?, ?, ?, 0, ?, 0)',
+            ('OTHER_KIND', 'Other', '', ''),
+        )
+        other_id = other_cursor.lastrowid
+
+    assert store.move_nodes([todo_id, unknown_id], 'top') is True
+
+    assert [
+        (node['id'], node['type'], node['position'])
+        for node in store.children_of(0)
+    ] == [
+        (todo_id, 'TODO', 0),
+        (unknown_id, 'FUTURE_KIND', 1),
+        (note_id, 'NOTE', 2),
+        (other_id, 'OTHER_KIND', 3),
+    ]
+
+
+def test_move_nodes_updates_evaluated_calc_result(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    calc_store = CalcStore(database_path)
+    evaluated_id = calc_store.create(0, 'Evaluated', '', '+', '', mode=1)
+    first_id = calc_store.create(evaluated_id, 'Add three', '', '+', '3', mode=0)
+    second_id = calc_store.create(evaluated_id, 'Multiply by two', '', '*', '2', mode=0)
+    assert store.node_by_id(evaluated_id)['payload']['result'] == '6'
+
+    assert store.move_nodes([second_id], 'top') is True
+
+    assert [node['id'] for node in store.children_of(evaluated_id)] == [
+        second_id,
+        first_id,
+    ]
+    assert store.node_by_id(evaluated_id)['payload']['result'] == '3'
+
+
 @pytest.mark.parametrize(
     ('node_ids', 'direction', 'error_message'),
     [
