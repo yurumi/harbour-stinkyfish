@@ -1,0 +1,27 @@
+Name: harbour-stinkyfish-selection-prototype
+Summary: Standalone Sailfish selection controls prototype
+Version: 0.1
+Release: 1
+Group: Qt/Qt
+License: BSD-3-Clause
+URL: https://example.org/harbour-stinkyfish
+Sources:
+- '%{name}-%{version}.tar.bz2'
+Description: |
+  Standalone Sailfish QML prototype for reviewing selection and reorder
+  control layouts. Uses dummy in-memory data only.
+Configure: none
+Builder: qtc5
+
+PkgConfigBR:
+  - sailfishapp >= 1.0.2
+  - Qt5Core
+  - Qt5Qml
+  - Qt5Quick
+
+Requires:
+  - sailfishsilica-qt5 >= 0.10.9
+
+Files:
+  - '%{_bindir}/harbour-stinkyfish-selection-prototype'
+  - '%{_datadir}/harbour-stinkyfish-selection-prototype'

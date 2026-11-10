@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/">
+        <file>qml/prototype/scissors.svg</file>
+    </qresource>
+</RCC>
