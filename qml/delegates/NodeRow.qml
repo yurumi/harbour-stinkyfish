@@ -7,15 +7,32 @@ ListItem {
     id: row
 
     property var nodeData: null
+    property bool selectionMode: false
+    property bool selected: false
+    property bool isStagedForCut: false
+    property bool cutPendingMode: false
     readonly property var typeDefinition: NodeTypeRegistry.definitionForType(
                                                nodeData ? nodeData.type : "")
     readonly property bool canEdit: typeDefinition !== null && typeDefinition.formComponent !== undefined
     property string actionError: ""
     signal openRequested()
+    signal selectionToggleRequested()
+    signal selectionModeRequested()
     signal deleteRequested()
 
     contentHeight: contentColumn.implicitHeight + Theme.paddingMedium * 2
-    onClicked: row.openRequested()
+    opacity: row.isStagedForCut ? 0.45 : 1.0
+    openMenuOnPressAndHold: !row.cutPendingMode && !row.selectionMode
+    onClicked: {
+        if (row.isStagedForCut) {
+            return
+        }
+        if (row.selectionMode) {
+            row.selectionToggleRequested()
+        } else {
+            row.openRequested()
+        }
+    }
     onNodeDataChanged: {
         if (typedContent.item) {
             typedContent.item.nodeData = nodeData
@@ -23,7 +40,12 @@ ListItem {
     }
 
     menu: ContextMenu {
-        hasContent: true
+        hasContent: !row.cutPendingMode && !row.selectionMode
+
+        MenuItem {
+            text: qsTr("Select")
+            onClicked: row.selectionModeRequested()
+        }
 
         MenuItem {
             text: qsTr("Edit")
@@ -52,7 +74,9 @@ ListItem {
 
     Rectangle {
         anchors.fill: parent
-        color: Theme.rgba(Theme.highlightBackgroundColor, 0.1)
+        color: row.selected
+               ? Theme.rgba(Theme.highlightBackgroundColor, 0.35)
+               : Theme.rgba(Theme.highlightBackgroundColor, 0.1)
     }
 
     Column {

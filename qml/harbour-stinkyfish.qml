@@ -17,6 +17,7 @@ ApplicationWindow
     _defaultPageOrientations: Orientation.Portrait
 
     property int cutNodesParentId: -1
+    property var pendingCutNodeIds: []
     property bool pythonBackendReady: false
     property var pendingPythonCalls: []
 
@@ -84,6 +85,17 @@ ApplicationWindow
         return _callPythonSync('delete_node', [nodeId])
     }
 
+    function moveNodesInDirection(nodeIds, direction) {
+        return _callPythonSync('move_nodes_in_direction', [nodeIds, direction])
+    }
+
+    function transferNodesToParent(nodeIds, destinationParentId) {
+        return _callPythonSync(
+            'transfer_nodes_to_parent',
+            [nodeIds, destinationParentId]
+        )
+    }
+
     function _callPythonSync(methodName, args) {
         if (!pythonBackendReady) {
             return {'success': false, 'error': 'Python backend is not ready'}
@@ -103,7 +115,7 @@ ApplicationWindow
             name: 'SELECT'
         },
         State {
-            name: 'PASTE'
+            name: 'CUT_PENDING'
         }
     ]
 
