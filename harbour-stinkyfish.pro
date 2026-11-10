@@ -44,6 +44,7 @@ DISTFILES += \
     qml/js/Database.js \
     qml/js/NodeTypeRegistry.js \
     qml/pages/NodePage.qml \
+    qml/components/MoveActionsOverlay.qml \
     qml/delegates/BaseNode.qml \
     qml/delegates/NodeCalcDelegate.qml \
     qml/delegates/NodeNoteDelegate.qml \
@@ -59,7 +60,8 @@ DISTFILES += \
     qml/delegates/node-forms/CalcForm.qml \
     qml/pages/AddNodePage.qml \
     qml/pages/EditNodePage.qml \
-    qml/pages/SettingsPage.qml
+    qml/pages/SettingsPage.qml \
+    qml/icons/scissors.svg
 
 # Install the Python backend beside the QML assets.
 python_backend.files = python/harbour_stinkyfish

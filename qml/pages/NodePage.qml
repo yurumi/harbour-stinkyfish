@@ -1,6 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 
+import "../components"
 import "../delegates"
 
 Page {
@@ -206,8 +207,8 @@ Page {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.topMargin: Math.max(selectionTopPanel.visibleSize, pendingCutPanel.visibleSize)
-        anchors.bottomMargin: selectionBottomPanel.visibleSize
+        anchors.topMargin: 0
+        anchors.bottomMargin: 0
         model: nodePage.pageNodes
         spacing: Theme.paddingMedium
         clip: true
@@ -298,154 +299,49 @@ Page {
         VerticalScrollDecorator { }
     }
 
-    DockedPanel {
-        id: pendingCutPanel
-        width: parent.width
-        height: Theme.itemSizeLarge
-        dock: Dock.Top
-        open: appWindow.state === "CUT_PENDING"
-
-        Row {
-            anchors.fill: parent
-            anchors.leftMargin: Theme.paddingMedium
-            anchors.rightMargin: Theme.paddingMedium
-
-            Label {
-                width: parent.width * 0.45
-                height: parent.height
-                verticalAlignment: Text.AlignVCenter
-                text: qsTr("%1 cut").arg(appWindow.pendingCutNodeIds.length)
-                truncationMode: TruncationMode.Fade
-            }
-
-            Button {
-                width: parent.width * 0.3
-                text: ""
-                icon.source: "image://theme/icon-m-clipboard"
-                Accessible.name: qsTr("Paste")
-                enabled: appWindow.pendingCutNodeIds.length > 0
-                onClicked: nodePage.pastePendingCut()
-            }
-
-            Button {
-                width: parent.width * 0.25
-                text: ""
-                icon.source: "image://theme/icon-m-cancel"
-                Accessible.name: qsTr("Cancel")
-                onClicked: nodePage.cancelPendingCut()
+    MoveActionsOverlay {
+        id: moveActionsOverlay
+        isSelectionModeActive: appWindow.state === "SELECT"
+        isCutPending: appWindow.state === "CUT_PENDING"
+        cutEnabled: nodePage.selectedNodeIds.length > 0
+        cancelEnabled: appWindow.pendingCutNodeIds.length > 0
+        moveTopEnabled: nodePage.canMoveSelection("top")
+        moveUpEnabled: nodePage.canMoveSelection("up")
+        moveDownEnabled: nodePage.canMoveSelection("down")
+        moveBottomEnabled: nodePage.canMoveSelection("bottom")
+        onMoveRequested: nodePage.moveSelectedNodes(direction)
+        onCutRequested: nodePage.stageSelectedNodesForCut()
+        onPasteRequested: nodePage.pastePendingCut()
+        onCancelRequested: nodePage.cancelPendingCut()
+        onDismissed: {
+            if (appWindow.state === "CUT_PENDING") {
+                nodePage.cancelPendingCut()
+            } else {
+                nodePage.exitSelectionMode()
             }
         }
     }
 
-    DockedPanel {
-        id: selectionTopPanel
-        width: parent.width
-        height: Theme.itemSizeLarge
-        dock: Dock.Top
+    Rectangle {
+        id: selectionCountBadge
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.topMargin: Theme.paddingMedium
+        anchors.leftMargin: Theme.paddingMedium
+        width: selectionCountLabel.implicitWidth + Theme.paddingMedium * 2
+        height: selectionCountLabel.implicitHeight + Theme.paddingSmall * 2
+        radius: Theme.paddingSmall
+        color: Theme.rgba(Theme.overlayBackgroundColor, 0.72)
+        visible: appWindow.state === "SELECT" || appWindow.state === "CUT_PENDING"
+        z: 2
 
-        function syncToSelectionMode() {
-            open = appWindow.state === "SELECT"
-        }
-
-        Component.onCompleted: syncToSelectionMode()
-
-        Connections {
-            target: appWindow
-            onStateChanged: selectionTopPanel.syncToSelectionMode()
-        }
-
-        onOpenChanged: {
-            if (!open && appWindow.state === "SELECT") {
-                nodePage.exitSelectionMode()
-            }
-        }
-
-        Row {
-            anchors.fill: parent
-            anchors.leftMargin: Theme.paddingMedium
-            anchors.rightMargin: Theme.paddingMedium
-
-            Label {
-                width: parent.width * 0.55
-                height: parent.height
-                verticalAlignment: Text.AlignVCenter
-                text: qsTr("%1 selected").arg(nodePage.selectedNodeIds.length)
-                truncationMode: TruncationMode.Fade
-            }
-
-            Button {
-                width: parent.width * 0.45
-                text: ""
-                icon.source: "image://theme/icon-m-edit-selected"
-                Accessible.name: qsTr("Cut")
-                enabled: nodePage.selectedNodeIds.length > 0
-                onClicked: nodePage.stageSelectedNodesForCut()
-            }
-        }
-    }
-
-    DockedPanel {
-        id: selectionBottomPanel
-        width: parent.width
-        height: Theme.itemSizeLarge
-                + Theme.paddingMedium
-        dock: Dock.Bottom
-
-        function syncToSelectionMode() {
-            open = appWindow.state === "SELECT"
-        }
-
-        Component.onCompleted: syncToSelectionMode()
-
-        Connections {
-            target: appWindow
-            onStateChanged: selectionBottomPanel.syncToSelectionMode()
-        }
-
-        onOpenChanged: {
-            if (!open && appWindow.state === "SELECT") {
-                nodePage.exitSelectionMode()
-            }
-        }
-
-        Row {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: Theme.itemSizeLarge
-
-            Button {
-                width: parent.width / 4
-                text: ""
-                icon.source: "image://theme/icon-m-page-up"
-                Accessible.name: qsTr("Top")
-                enabled: nodePage.canMoveSelection("top")
-                onClicked: nodePage.moveSelectedNodes("top")
-            }
-            Button {
-                width: parent.width / 4
-                text: ""
-                icon.source: "image://theme/icon-m-up"
-                Accessible.name: qsTr("Up")
-                enabled: nodePage.canMoveSelection("up")
-                onClicked: nodePage.moveSelectedNodes("up")
-            }
-            Button {
-                width: parent.width / 4
-                text: ""
-                icon.source: "image://theme/icon-m-down"
-                Accessible.name: qsTr("Down")
-                enabled: nodePage.canMoveSelection("down")
-                onClicked: nodePage.moveSelectedNodes("down")
-            }
-            Button {
-                width: parent.width / 4
-                text: ""
-                icon.source: "image://theme/icon-m-page-down"
-                Accessible.name: qsTr("Bottom")
-                enabled: nodePage.canMoveSelection("bottom")
-                onClicked: nodePage.moveSelectedNodes("bottom")
-            }
+        Label {
+            id: selectionCountLabel
+            anchors.centerIn: parent
+            text: appWindow.state === "CUT_PENDING"
+                  ? qsTr("%1 cut").arg(appWindow.pendingCutNodeIds.length)
+                  : qsTr("%1 selected").arg(nodePage.selectedNodeIds.length)
+            color: Theme.primaryColor
         }
     }
 }
