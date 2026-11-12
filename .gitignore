@@ -34,3 +34,5 @@
 # Python development environment
 .venv/
 /python/tests/__pycache__/
+*.user
+*/*/__pycache__

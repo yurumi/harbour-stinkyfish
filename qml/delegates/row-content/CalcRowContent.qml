@@ -5,6 +5,9 @@ Column {
     id: content
 
     property var nodeData: null
+    property string actionError: ""
+    property bool selectionMode: false
+    property bool cutPendingMode: false
     readonly property var payload: nodeData && nodeData.payload ? nodeData.payload : ({})
     readonly property bool hasValidOperator: payload.operator === "+" || payload.operator === "-"
                                               || payload.operator === "*" || payload.operator === "/"
@@ -13,6 +16,30 @@ Column {
     spacing: Theme.paddingSmall
 
     Label {
+        id: titleLabel
+        width: parent.width
+        text: content.nodeData && content.nodeData.title ? content.nodeData.title : ""
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        font.pixelSize: Theme.fontSizeLarge
+        color: Theme.highlightColor
+    }
+
+    Label {
+        id: childrenCountLabel
+        width: parent.width
+        text: content.nodeData
+              ? (content.nodeData.num_children === 1
+                 ? qsTr("1 child")
+                 : qsTr("%1 children").arg(content.nodeData.num_children))
+              : ""
+        textFormat: Text.PlainText
+        font.pixelSize: Theme.fontSizeSmall
+        color: Theme.secondaryColor
+    }
+
+    Label {
+        id: resultLabel
         width: parent.width
         text: {
             if (content.payload.result_state === "invalid") {
@@ -40,4 +67,15 @@ Column {
     }
 
     NodeDescription { nodeData: content.nodeData }
+
+    Label {
+        id: actionErrorLabel
+        width: parent.width
+        visible: content.actionError.length > 0
+        text: content.actionError
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        font.pixelSize: Theme.fontSizeSmall
+        color: Theme.highlightColor
+    }
 }

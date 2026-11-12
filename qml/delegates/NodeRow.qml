@@ -8,9 +8,9 @@ ListItem {
 
     property var nodeData: null
     property bool selectionMode: false
+    property bool cutPendingMode: false
     property bool selected: false
     property bool isStagedForCut: false
-    property bool cutPendingMode: false
     readonly property var typeDefinition: NodeTypeRegistry.definitionForType(
                                                nodeData ? nodeData.type : "")
     readonly property bool canEdit: typeDefinition !== null && typeDefinition.formComponent !== undefined
@@ -20,7 +20,7 @@ ListItem {
     signal selectionModeRequested()
     signal deleteRequested()
 
-    contentHeight: contentColumn.implicitHeight + Theme.paddingMedium * 2
+    contentHeight: rowContent.height + Theme.paddingMedium * 2
     opacity: row.isStagedForCut ? 0.45 : 1.0
     openMenuOnPressAndHold: !row.cutPendingMode && !row.selectionMode
     onClicked: {
@@ -34,8 +34,26 @@ ListItem {
         }
     }
     onNodeDataChanged: {
-        if (typedContent.item) {
-            typedContent.item.nodeData = nodeData
+        if (rowContent.item) {
+            rowContent.item.nodeData = nodeData
+            rowContent.item.actionError = actionError
+            rowContent.item.selectionMode = selectionMode
+            rowContent.item.cutPendingMode = cutPendingMode
+        }
+    }
+    onActionErrorChanged: {
+        if (rowContent.item) {
+            rowContent.item.actionError = actionError
+        }
+    }
+    onSelectionModeChanged: {
+        if (rowContent.item) {
+            rowContent.item.selectionMode = selectionMode
+        }
+    }
+    onCutPendingModeChanged: {
+        if (rowContent.item) {
+            rowContent.item.cutPendingMode = cutPendingMode
         }
     }
 
@@ -79,62 +97,24 @@ ListItem {
                : Theme.rgba(Theme.highlightBackgroundColor, 0.1)
     }
 
-    Column {
-        id: contentColumn
+    Loader {
+        id: rowContent
         x: Theme.paddingLarge
         y: Theme.paddingMedium
         width: row.width - Theme.paddingLarge * 2
-        spacing: Theme.paddingSmall
-
-        Label {
-            id: title
-            width: parent.width
-            text: row.nodeData && row.nodeData.title ? row.nodeData.title : ""
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            font.pixelSize: Theme.fontSizeLarge
-            color: Theme.highlightColor
-        }
-
-        Loader {
-            id: typedContent
-            width: parent.width
-            source: Qt.resolvedUrl(
-                        "row-content/"
-                        + NodeTypeRegistry.rowContentComponentForType(
-                            row.nodeData ? row.nodeData.type : ""
-                        )
+        height: item ? item.implicitHeight : 0
+        source: Qt.resolvedUrl(
+                    "row-content/"
+                    + NodeTypeRegistry.rowContentComponentForType(
+                        row.nodeData ? row.nodeData.type : ""
                     )
-            height: item ? item.implicitHeight : 0
-            onLoaded: {
-                if (item) {
-                    item.nodeData = row.nodeData
-                }
-            }
-        }
+                )
 
-        Label {
-            id: numChildrenLabel
-            width: parent.width
-            text: row.nodeData
-                  ? (row.nodeData.num_children === 1
-                     ? qsTr("1 child")
-                     : qsTr("%1 children").arg(row.nodeData.num_children))
-                  : ""
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.secondaryColor
-        }
-
-        Label {
-            width: parent.width
-            visible: row.actionError.length > 0
-            text: row.actionError
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.highlightColor
+        onLoaded: {
+            item.nodeData = row.nodeData
+            item.actionError = row.actionError
+            item.selectionMode = row.selectionMode
+            item.cutPendingMode = row.cutPendingMode
         }
     }
 }
