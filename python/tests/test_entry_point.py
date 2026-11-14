@@ -182,6 +182,44 @@ def test_node_delete_result_is_returned_to_qml(entry_point):
     assert delete_result == {'success': True}
 
 
+def test_search_results_are_returned_in_the_qml_result_contract(entry_point):
+    entry_point.create_note(0, 'Find this note', 'Search description', priority=2)
+
+    result = entry_point.search_nodes(
+        {'anchor_id': 0, 'scope': 'all_nodes', 'query': 'find'}
+    )
+
+    assert result['success'] is True
+    assert result['search']['available_types'] == ['NOTE']
+    assert result['search']['total'] == 1
+    assert result['search']['results'][0]['node']['title'] == 'Find this note'
+    assert result['search']['results'][0]['parent_path'] == []
+
+
+def test_search_entry_point_normalizes_qml_numeric_criteria(entry_point):
+    created = entry_point.create_note(0, 'Priority match', '', priority=2)
+
+    result = entry_point.search_nodes(
+        {
+            'anchor_id': 0.0,
+            'scope': 'all_nodes',
+            'priorities': [2.0],
+            'offset': 0.0,
+            'query_batch_size': 1.0,
+        }
+    )
+
+    assert result['success'] is True
+    assert result['search']['results'][0]['node']['id'] == created['node_id']
+
+
+def test_search_entry_point_returns_structured_validation_error(entry_point):
+    result = entry_point.search_nodes({'anchor_id': 0, 'scope': 'invalid'})
+
+    assert result['success'] is False
+    assert 'invalid' in result['error']
+
+
 def test_node_delete_failure_is_returned_and_preserves_node(entry_point, monkeypatch):
     create_result = entry_point.create_note(0, 'Keep me', '')
 

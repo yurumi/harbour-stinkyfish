@@ -7,6 +7,12 @@ from typing import Any, Callable, Dict, List
 from harbour_stinkyfish.calc_store import CalcStore
 from harbour_stinkyfish.database import default_database_path, open_database
 from harbour_stinkyfish.note_store import NoteStore
+from harbour_stinkyfish.node_search import (
+    NodeSearchCriteria,
+    NodeSearchDateOperator,
+    NodeSearchMatchMode,
+    NodeSearchScope,
+)
 from harbour_stinkyfish.node_store import NodeStore
 from harbour_stinkyfish.todo_store import TodoStore
 
@@ -23,6 +29,37 @@ def _normalize_qml_integer(value: Any) -> Any:
     if isinstance(value, float) and value.is_integer():
         return int(value)
     return value
+
+
+def _node_search_criteria_from_qml(
+    criteria: Dict[str, Any],
+) -> NodeSearchCriteria:
+    date_operator = criteria.get('date_operator')
+    return NodeSearchCriteria(
+        anchor_id=_normalize_qml_integer(criteria['anchor_id']),
+        scope=NodeSearchScope(
+            criteria.get('scope', NodeSearchScope.CURRENT_LEVEL.value)
+        ),
+        query=criteria.get('query', ''),
+        node_types=tuple(criteria.get('node_types', ())),
+        priorities=tuple(
+            _normalize_qml_integer(priority)
+            for priority in criteria.get('priorities', ())
+        ),
+        date_operator=(
+            NodeSearchDateOperator(date_operator)
+            if date_operator is not None
+            else None
+        ),
+        date_start=criteria.get('date_start'),
+        date_end=criteria.get('date_end'),
+        include_no_date=criteria.get('include_no_date', False),
+        match_mode=NodeSearchMatchMode(criteria.get('match_mode', 'AND')),
+        offset=_normalize_qml_integer(criteria.get('offset', 0)),
+        query_batch_size=_normalize_qml_integer(
+            criteria.get('query_batch_size', 50)
+        ),
+    )
 
 
 def _call_with_qml_result(
@@ -48,6 +85,14 @@ def children_of(parent_id: int) -> List[Dict[str, Any]]:
 def node_by_id(node_id: int) -> Dict[str, Any] | None:
     """Return one node's metadata for QML, or None if it does not exist."""
     return node_store.node_by_id(node_id)
+
+
+def search_nodes(criteria: Dict[str, Any]) -> Dict[str, Any]:
+    """Search nodes from QML and return the established result envelope."""
+    return _call_with_qml_result(
+        lambda: node_store.search_nodes(_node_search_criteria_from_qml(criteria)),
+        result_key='search',
+    )
 
 
 def delete_node(node_id: int) -> Dict[str, Any]:
