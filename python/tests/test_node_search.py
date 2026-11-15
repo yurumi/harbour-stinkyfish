@@ -5,7 +5,6 @@ import pytest
 from harbour_stinkyfish.node_search import (
     NodeSearchCriteria,
     NodeSearchDateOperator,
-    NodeSearchMatchMode,
     NodeSearchScope,
 )
 from harbour_stinkyfish.node_store import NodeStore
@@ -93,6 +92,22 @@ def test_search_matches_title_or_description_and_ignores_short_query(search_stor
     assert short_query['results'] == []
 
 
+def test_search_requires_all_terms_in_any_order_across_title_and_description(search_store):
+    forward_order = search_store.search_nodes(
+        NodeSearchCriteria(anchor_id=0, scope=NodeSearchScope.ALL_NODES, query='Root Needle')
+    )
+    reverse_order = search_store.search_nodes(
+        NodeSearchCriteria(anchor_id=0, scope=NodeSearchScope.ALL_NODES, query='Needle Root')
+    )
+    missing_term = search_store.search_nodes(
+        NodeSearchCriteria(anchor_id=0, scope=NodeSearchScope.ALL_NODES, query='Root absent')
+    )
+
+    assert [item['node']['id'] for item in forward_order['results']] == [1]
+    assert [item['node']['id'] for item in reverse_order['results']] == [1]
+    assert missing_term['results'] == []
+
+
 def test_search_filters_combine_type_priority_and_dates(search_store):
     filtered = search_store.search_nodes(
         NodeSearchCriteria(
@@ -103,21 +118,25 @@ def test_search_filters_combine_type_priority_and_dates(search_store):
             date_operator=NodeSearchDateOperator.BETWEEN,
             date_start='2026-03-10',
             date_end='2026-03-10',
-            match_mode=NodeSearchMatchMode.AND,
         )
     )
-    disjunction = search_store.search_nodes(
+    no_match = search_store.search_nodes(
         NodeSearchCriteria(
             anchor_id=0,
             scope=NodeSearchScope.ALL_NODES,
+            query='needle',
             node_types=('NOTE',),
             priorities=(3,),
-            match_mode=NodeSearchMatchMode.OR,
         )
     )
 
     assert [item['node']['id'] for item in filtered['results']] == [5]
-    assert [item['node']['id'] for item in disjunction['results']] == [1, 4, 5, 6]
+    assert no_match['results'] == []
+
+
+def test_search_criteria_does_not_expose_cross_criterion_match_mode():
+    with pytest.raises(TypeError):
+        NodeSearchCriteria(anchor_id=0, match_mode='OR')
 
 
 @pytest.mark.parametrize(
@@ -149,58 +168,16 @@ def test_search_compares_dates_strictly_or_inclusively(
     assert [item['node']['id'] for item in results['results']] == expected_ids
 
 
-def test_search_supports_unset_priority_and_no_date_alternative(search_store):
+def test_search_type_filter_returns_no_results_for_absent_type(search_store):
     results = search_store.search_nodes(
-        NodeSearchCriteria(
-            anchor_id=0,
-            scope=NodeSearchScope.ALL_NODES,
-            priorities=(None,),
-            date_operator=NodeSearchDateOperator.BEFORE,
-            date_start='2026-03-11',
-            include_no_date=True,
-        )
-    )
-
-    assert [item['node']['id'] for item in results['results']] == [3]
-
-
-def test_search_no_date_matches_null_and_empty_but_not_malformed_values(search_store):
-    with sqlite3.connect(search_store.database_path) as connection:
-        connection.execute('UPDATE NodeMetaData SET due_date = ? WHERE id = 1', ('',))
-
-    results = search_store.search_nodes(
-        NodeSearchCriteria(
-            anchor_id=0,
-            scope=NodeSearchScope.ALL_NODES,
-            include_no_date=True,
-        )
-    )
-
-    assert [item['node']['id'] for item in results['results']] == [1, 3]
-
-
-def test_search_reports_scope_types_independently_of_other_filters(search_store):
-    results = search_store.search_nodes(
-        NodeSearchCriteria(
-            anchor_id=1,
-            scope=NodeSearchScope.CURRENT_SUBTREE,
-            query='absent',
-            node_types=('NOTE',),
-        )
-    )
-
-    assert results['available_types'] == ['CALC', 'FUTURE_KIND', 'NOTE']
-    assert results['results'] == []
-
-    absent_type = search_store.search_nodes(
         NodeSearchCriteria(
             anchor_id=1,
             scope=NodeSearchScope.CURRENT_SUBTREE,
             node_types=('TODO',),
         )
     )
-    assert absent_type['available_types'] == ['CALC', 'FUTURE_KIND', 'NOTE']
-    assert absent_type['results'] == []
+
+    assert results['results'] == []
 
 
 def test_search_returns_complete_records_paths_and_stable_group_order(search_store):
@@ -248,8 +225,6 @@ def test_search_validates_scope_date_ranges_and_requires_active_criteria(search_
     assert inactive['results'] == []
     with pytest.raises(ValueError, match='scope'):
         NodeSearchCriteria(anchor_id=0, scope='invalid')
-    with pytest.raises(ValueError, match='Match mode'):
-        NodeSearchCriteria(anchor_id=0, match_mode='INVALID')
     with pytest.raises(ValueError, match='Due-date operator'):
         NodeSearchCriteria(anchor_id=0, date_operator='invalid')
     with pytest.raises(ValueError, match='date range'):

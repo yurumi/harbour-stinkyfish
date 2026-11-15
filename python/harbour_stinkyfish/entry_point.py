@@ -10,7 +10,6 @@ from harbour_stinkyfish.note_store import NoteStore
 from harbour_stinkyfish.node_search import (
     NodeSearchCriteria,
     NodeSearchDateOperator,
-    NodeSearchMatchMode,
     NodeSearchScope,
 )
 from harbour_stinkyfish.node_store import NodeStore
@@ -53,8 +52,6 @@ def _node_search_criteria_from_qml(
         ),
         date_start=criteria.get('date_start'),
         date_end=criteria.get('date_end'),
-        include_no_date=criteria.get('include_no_date', False),
-        match_mode=NodeSearchMatchMode(criteria.get('match_mode', 'AND')),
         offset=_normalize_qml_integer(criteria.get('offset', 0)),
         query_batch_size=_normalize_qml_integer(
             criteria.get('query_batch_size', 50)

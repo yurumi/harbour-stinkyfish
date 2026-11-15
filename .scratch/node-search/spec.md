@@ -17,42 +17,46 @@ hierarchy's normal row presentation and behavior.
   VIEW mode, and opens a separate Search page.
 - Search scopes are current level (direct children of the launch node), current
   subtree (all descendants, excluding the launch node), and all nodes in the
-  database. All three choices remain visible at Home, where current subtree and
-  all nodes return the same set.
-- Free text is trimmed and, at two or more characters, matches case-insensitive
-  Unicode lowercase literal substrings independently in title or description.
-  Internal spaces remain literal; `ß` is not equivalent to `SS`. Queries shorter
-  than two characters are inactive. Text and filter changes debounce by 300 ms.
+  database. Current subtree is the default. All three choices remain visible at
+  Home, where current subtree and all nodes return the same set.
+- Free text is trimmed and, at two or more characters, splits on whitespace.
+  Every term must match a case-insensitive Unicode lowercase literal substring
+  in either the title or description; terms may match across both fields and in
+  any order. Punctuation remains literal; `ß` is not equivalent to `SS`. Queries
+  shorter than two trimmed characters are inactive. Text and filter changes
+  debounce by 100 ms.
 - Filters-only search is supported. If no active criterion remains, show no
   matches rather than every node in scope. A short text query is ignored while
   other active filters still run.
-- Node type is a multi-select filter. Its choices are all types present in the
-  selected scope, independent of other filters. No selected types means any
-  type; selections absent from the scope are retained. Multiple selections
-  within a field are alternatives.
+- Node type is a multi-select filter. Its choices are the supported types
+  defined in `qml/js/NodeTypeRegistry.js` (NOTE, TODO, and CALC), regardless of
+  database contents or selected scope. Unknown stored types are not offered as
+  choices. No selected types means any type; selections persist across scope
+  changes. Multiple selections within a field are alternatives.
 - Priority is a multi-select filter on the shared stored field across all node
-  types. Choices are NO, LOW, MEDIUM, HIGH, and unset. No selection means any
-  priority; NULL matches only unset.
+  types. The UI offers LOW, MEDIUM, and HIGH. No selection means any priority,
+  including stored NO (0) and unset values. Multiple selections within this
+  field are alternatives.
 - Due-date filtering provides one strict Before, strict After, or inclusive
-  Between operator, plus an independent No due date option. The no-date choice
-  is an alternative to the selected date condition. NULL and empty strings count
-  as no due date; malformed non-empty values match neither date ranges nor no
-  due date. A reversed Between range shows a validation error and pauses search.
+  Between operator. Dates are selected with the native Sailfish date picker and
+  sent to the backend as ISO `YYYY-MM-DD`; required but unselected dates and
+  reversed Between ranges show a validation error and pause search. Active date
+  conditions match only valid stored dates; NULL, empty, and malformed values do
+  not match. With no date operator selected, due dates do not restrict results.
   Compare calendar dates, ignoring time-of-day.
-- AND/OR, default AND, combines active criteria including text, type, priority,
-  and due date. Multiple selected values within a field are ORed. Both Between
-  bounds always apply; No due date is ORed with that date condition within its
-  field.
+- Active text, type, priority, and due-date criteria always combine with AND.
+  Multiple selected values within a field are alternatives. Both Between bounds
+  always apply.
 - The filter controls live inside an expandable Filters section. Query and
-  scope remain visible. Search results update live after the shared 300 ms
+  scope remain visible. Search results update live after the shared 100 ms
   debounce. Criteria are locked during Selection Mode. Each changed query,
   filter, or scope resets pagination to the first 50. Load more appends results
   without a scroll jump.
 - Results are grouped once by full parent path from Home. Groups are ordered by
   the first matching node in depth-first hierarchy traversal. Within a group,
   matching rows preserve traversal order and sibling order. Group separators
-  show the full path. A group continues across pagination boundaries without a
-  repeated separator.
+  omit Home and join ancestor titles with a Unicode right arrow (→). A group
+  continues across pagination boundaries without a repeated separator.
 - Every result uses the same type-specific row renderer and standard node
   actions as the normal node list. Tapping a result exits Search and makes the
   tapped node the current parent, showing its children in the normal list. The
@@ -80,8 +84,9 @@ hierarchy's normal row presentation and behavior.
 
 1. Search starts from any node list in VIEW mode and preserves that list under
    the Search page until Search is exited or a result is opened.
-2. Scope selection, live text matching, field filters, AND/OR logic, type
-   discovery, validation, debounce, and pagination follow the decisions above.
+2. Scope selection, live text matching, field filters, AND-only logic, type
+   picker behavior, validation, debounce, and pagination follow the decisions
+   above.
 3. Backend results include the complete node data required by the standard row
    renderers and context actions, and the full ancestor path for grouping and
    navigation.
@@ -99,7 +104,7 @@ hierarchy's normal row presentation and behavior.
 
 ## Non-goals
 
-- Search query syntax, token/word splitting, fuzzy matching, or sorting controls.
+- Search query syntax, fuzzy matching, or sorting controls.
 - Searching TODO/CALC type-specific payload fields in free text or as filters.
 - Database schema changes or persisted search history.
 - A dedicated node detail page.
@@ -114,8 +119,7 @@ hierarchy's normal row presentation and behavior.
   message.
 - Backend errors use the existing structured `{success, error}` convention.
 - Failed Cut/Delete leaves data and pending selection state intact.
-- Stale asynchronous search responses must not replace newer results or type
-  options.
+- Stale asynchronous search responses must not replace newer results.
 
 ## Validation
 

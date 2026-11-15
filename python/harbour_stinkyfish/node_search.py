@@ -17,11 +17,6 @@ class NodeSearchScope(str, Enum):
     ALL_NODES = 'all_nodes'
 
 
-class NodeSearchMatchMode(str, Enum):
-    AND = 'AND'
-    OR = 'OR'
-
-
 class NodeSearchDateOperator(str, Enum):
     BEFORE = 'before'
     AFTER = 'after'
@@ -43,14 +38,11 @@ class NodeSearchCriteria:
     date_operator: NodeSearchDateOperator | None = None
     date_start: str | None = None
     date_end: str | None = None
-    include_no_date: bool = False
-    match_mode: NodeSearchMatchMode = NodeSearchMatchMode.AND
     offset: int = 0
     query_batch_size: int = 50
 
     def __post_init__(self) -> None:
         _validate_enum_value(self.scope, NodeSearchScope, 'Search scope')
-        _validate_enum_value(self.match_mode, NodeSearchMatchMode, 'Match mode')
         if self.date_operator is not None:
             _validate_enum_value(
                 self.date_operator,
@@ -150,29 +142,26 @@ def _node_matches_search_criteria(
     normalized_query = criteria.query.strip().lower()
     active_checks: List[bool] = []
     if len(normalized_query) >= 2:
-        active_checks.append(
-            normalized_query in (row['title'] or '').lower()
-            or normalized_query in (row['description'] or '').lower()
+        search_terms = normalized_query.split()
+        searchable_text = (
+            (row['title'] or '').lower() + ' ' + (row['description'] or '').lower()
         )
+        active_checks.append(all(term in searchable_text for term in search_terms))
     if criteria.node_types:
         active_checks.append(row['type'] in criteria.node_types)
     if criteria.priorities:
         active_checks.append(row['priority'] in criteria.priorities)
-    if criteria.date_operator is not None or criteria.include_no_date:
+    if criteria.date_operator is not None:
         active_checks.append(_matches_due_date(row['due_date'], criteria))
     if not active_checks:
         return False
-    return (
-        all(active_checks)
-        if criteria.match_mode == NodeSearchMatchMode.AND
-        else any(active_checks)
-    )
+    return all(active_checks)
 
 
 def _matches_due_date(value: Any, criteria: NodeSearchCriteria) -> bool:
     parsed_value = _parse_search_date(value)
     if parsed_value is None:
-        return criteria.include_no_date and (value is None or not str(value).strip())
+        return False
     if criteria.date_operator is None:
         return False
     start = _parse_search_date(criteria.date_start)
@@ -229,9 +218,6 @@ class NodeSearch:
                 NodeRecordReader.build_query() + ' ORDER BY node.position, node.id'
             ).fetchall()
             scope_rows = _walk_search_scope(rows, criteria)
-            available_types = sorted(
-                {row['type'] for row in scope_rows if row['type'] is not None}
-            )
             matching_rows = [
                 row for row in scope_rows
                 if _node_matches_search_criteria(row, criteria)
@@ -244,7 +230,6 @@ class NodeSearch:
             results = self._result_records(connection, page_rows, rows_by_id)
             return {
                 'results': results,
-                'available_types': available_types,
                 'total': total,
                 'has_more': criteria.offset + len(results) < total,
             }

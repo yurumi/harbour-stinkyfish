@@ -221,9 +221,11 @@ Page {
             }
 
             MenuItem {
-                text: qsTr("Selection Mode")
+                text: qsTr("Search")
                 visible: appWindow.state === "VIEW"
-                onClicked: appWindow.state = "SELECT"
+                onClicked: pageStack.push(Qt.resolvedUrl("NodeSearchPage.qml"), {
+                    "anchorNodeId": nodePage.parentNodeId
+                })
             }
 
             MenuItem {

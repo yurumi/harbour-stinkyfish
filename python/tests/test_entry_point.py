@@ -190,10 +190,27 @@ def test_search_results_are_returned_in_the_qml_result_contract(entry_point):
     )
 
     assert result['success'] is True
-    assert result['search']['available_types'] == ['NOTE']
     assert result['search']['total'] == 1
     assert result['search']['results'][0]['node']['title'] == 'Find this note'
     assert result['search']['results'][0]['parent_path'] == []
+
+
+def test_search_criteria_always_combine_with_and(entry_point):
+    entry_point.create_note(0, 'Needle note', '')
+    entry_point.create_todo(0, 'Other TODO', '')
+
+    result = entry_point.search_nodes(
+        {
+            'anchor_id': 0,
+            'scope': 'all_nodes',
+            'query': 'needle',
+            'node_types': ['TODO'],
+            'match_mode': 'OR',
+        }
+    )
+
+    assert result['success'] is True
+    assert result['search']['results'] == []
 
 
 def test_search_entry_point_normalizes_qml_numeric_criteria(entry_point):

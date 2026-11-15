@@ -57,6 +57,10 @@ ApplicationWindow
         _callPython('node_by_id', [nodeId], callback)
     }
 
+    function searchNodes(criteria, callback) {
+        _callPython('search_nodes', [criteria], callback)
+    }
+
     function createNote(parentId, title, description, priority) {
         return _callPythonSync('create_note', [parentId, title, description, priority])
     }

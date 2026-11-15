@@ -1,6 +1,6 @@
 # Navigate from a search result into its hierarchy
 
-Status: ready-for-agent
+Status: implemented
 
 ## Goal
 
