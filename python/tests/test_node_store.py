@@ -625,7 +625,7 @@ def test_update_todo_rolls_back_metadata_when_typed_update_fails(tmp_path):
     )
 
 
-def test_delete_node_removes_note_descendants_and_keeps_siblings(tmp_path):
+def test_delete_nodes_removes_note_descendants_and_keeps_siblings(tmp_path):
     database_path = tmp_path / 'nodes.sqlite'
     store = NodeStore(database_path)
     note_store = NoteStore(store.database_path)
@@ -633,7 +633,7 @@ def test_delete_node_removes_note_descendants_and_keeps_siblings(tmp_path):
     note_store.create(deleted_note_id, 'Delete my child', '')
     remaining_note_id = note_store.create(0, 'Keep me', '')
 
-    store.delete_node(deleted_note_id)
+    store.delete_nodes(deleted_note_id)
 
     assert [
         (node['id'], node['title'])
@@ -642,7 +642,7 @@ def test_delete_node_removes_note_descendants_and_keeps_siblings(tmp_path):
     assert store.children_of(deleted_note_id) == []
 
 
-def test_delete_node_removes_mixed_type_descendants_and_typed_data(tmp_path):
+def test_delete_nodes_removes_mixed_type_descendants_and_typed_data(tmp_path):
     database_path = tmp_path / 'nodes.sqlite'
     store = NodeStore(database_path)
     note_store = NoteStore(database_path)
@@ -670,7 +670,7 @@ def test_delete_node_removes_mixed_type_descendants_and_typed_data(tmp_path):
         )
         unknown_id = unknown_cursor.lastrowid
 
-    store.delete_node(root_id)
+    store.delete_nodes(root_id)
 
     assert store.node_by_id(root_id) is None
     assert store.node_by_id(todo_id) is None
@@ -681,6 +681,81 @@ def test_delete_node_removes_mixed_type_descendants_and_typed_data(tmp_path):
         assert connection.execute('SELECT refId FROM NodeDataNote').fetchall() == []
         assert connection.execute('SELECT refId FROM NodeDataTodo').fetchall() == []
         assert connection.execute('SELECT refId FROM NodeDataCalc').fetchall() == []
+
+
+def test_delete_nodes_removes_normalized_subtrees_from_multiple_parents(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    todo_store = TodoStore(database_path)
+    calc_store = CalcStore(database_path)
+    first_source_id = note_store.create(0, 'First source', '')
+    second_source_id = note_store.create(0, 'Second source', '')
+    first_root_id = note_store.create(first_source_id, 'First root', '')
+    child_id = todo_store.create(first_root_id, 'TODO child', '', status=55)
+    grandchild_id = note_store.create(child_id, 'Nested note', '')
+    second_root_id = calc_store.create(second_source_id, 'CALC root', '', '+', '4', mode=0)
+    unrelated_id = todo_store.create(0, 'Keep this TODO', '', status=12)
+
+    store.delete_nodes([second_root_id, child_id, first_root_id])
+
+    assert store.node_by_id(first_root_id) is None
+    assert store.node_by_id(child_id) is None
+    assert store.node_by_id(grandchild_id) is None
+    assert store.node_by_id(second_root_id) is None
+    assert store.node_by_id(unrelated_id)['payload']['status'] == 12
+    assert [node['id'] for node in store.children_of(0)] == [
+        first_source_id,
+        second_source_id,
+        unrelated_id,
+    ]
+    with sqlite3.connect(database_path) as connection:
+        assert connection.execute(
+            'SELECT refId FROM NodeDataNote WHERE refId IN (?, ?, ?)',
+            (first_root_id, grandchild_id, unrelated_id),
+        ).fetchall() == []
+        assert connection.execute(
+            'SELECT refId FROM NodeDataTodo WHERE refId IN (?, ?)',
+            (child_id, unrelated_id),
+        ).fetchall() == [(unrelated_id,)]
+        assert connection.execute(
+            'SELECT refId FROM NodeDataCalc WHERE refId = ?',
+            (second_root_id,),
+        ).fetchall() == []
+
+
+def test_delete_nodes_rolls_back_all_subtrees_when_typed_delete_fails(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    todo_store = TodoStore(database_path)
+    note_id = note_store.create(0, 'Delete note', '')
+    todo_id = todo_store.create(0, 'Delete TODO', '', status=55)
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            'CREATE TRIGGER reject_todo_delete BEFORE DELETE ON NodeDataTodo '
+            "BEGIN SELECT RAISE(ABORT, 'TODO delete rejected'); END"
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match='TODO delete rejected'):
+        store.delete_nodes([note_id, todo_id])
+
+    assert store.node_by_id(note_id) is not None
+    assert store.node_by_id(todo_id)['payload']['status'] == 55
+
+
+def test_delete_nodes_rejects_list_containing_missing_id_without_deleting_anything(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    first_id = note_store.create(0, 'First', '')
+    second_id = note_store.create(0, 'Second', '')
+
+    with pytest.raises(ValueError, match='All selected nodes must exist'):
+        store.delete_nodes([first_id, 999])
+
+    assert store.node_by_id(first_id) is not None
+    assert store.node_by_id(second_id) is not None
 
 
 @pytest.mark.parametrize(
@@ -862,6 +937,81 @@ def test_transfer_nodes_to_parent_moves_mixed_subtrees_and_appends_in_source_ord
     assert [node['position'] for node in store.children_of(source_parent_id)] == [0]
 
 
+def test_transfer_nodes_to_parent_moves_roots_from_multiple_parents_in_submitted_order(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    todo_store = TodoStore(database_path)
+    calc_store = CalcStore(database_path)
+    first_source_id = note_store.create(0, 'First source', '')
+    second_source_id = note_store.create(0, 'Second source', '')
+    destination_id = note_store.create(0, 'Destination', '')
+    first_root_id = todo_store.create(first_source_id, 'TODO root', '', status=37)
+    child_id = calc_store.create(first_root_id, 'CALC child', '', '+', '3', mode=0)
+    first_remaining_id = note_store.create(first_source_id, 'First remaining', '')
+    second_root_id = note_store.create(second_source_id, 'NOTE root', 'keep this')
+    second_remaining_id = note_store.create(second_source_id, 'Second remaining', '')
+    existing_destination_id = note_store.create(destination_id, 'Existing', '')
+
+    store.transfer_nodes_to_parent([second_root_id, child_id, first_root_id], destination_id)
+
+    destination_children = store.children_of(destination_id)
+    assert [node['id'] for node in destination_children] == [
+        existing_destination_id,
+        second_root_id,
+        first_root_id,
+    ]
+    assert [node['position'] for node in destination_children] == [0, 1, 2]
+    assert destination_children[1]['description'] == 'keep this'
+    assert destination_children[2]['payload']['status'] == 37
+    assert store.children_of(first_root_id)[0]['id'] == child_id
+    assert store.node_by_id(child_id)['parent_id'] == first_root_id
+    assert [node['id'] for node in store.children_of(first_source_id)] == [first_remaining_id]
+    assert [node['id'] for node in store.children_of(second_source_id)] == [second_remaining_id]
+    assert [node['position'] for node in store.children_of(first_source_id)] == [0]
+    assert [node['position'] for node in store.children_of(second_source_id)] == [0]
+
+
+def test_transfer_nodes_to_parent_rolls_back_all_sources_when_cross_parent_move_fails(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    first_source_id = note_store.create(0, 'First source', '')
+    second_source_id = note_store.create(0, 'Second source', '')
+    destination_id = note_store.create(0, 'Destination', '')
+    first_root_id = note_store.create(first_source_id, 'First root', '')
+    first_remaining_id = note_store.create(first_source_id, 'First remaining', '')
+    second_root_id = note_store.create(second_source_id, 'Second root', '')
+    second_remaining_id = note_store.create(second_source_id, 'Second remaining', '')
+    existing_destination_id = note_store.create(destination_id, 'Existing', '')
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            'CREATE TRIGGER reject_cross_parent_move BEFORE UPDATE OF parentId '
+            'ON NodeMetaData '
+            "BEGIN SELECT RAISE(ABORT, 'parent update rejected'); END",
+        )
+
+    affected_parent_ids = [first_source_id, second_source_id, destination_id]
+    before = [
+        (node['id'], node['parent_id'], node['position'])
+        for parent_id in affected_parent_ids
+        for node in store.children_of(parent_id)
+    ]
+
+    with pytest.raises(sqlite3.IntegrityError, match='parent update rejected'):
+        store.transfer_nodes_to_parent([second_root_id, first_root_id], destination_id)
+
+    after = [
+        (node['id'], node['parent_id'], node['position'])
+        for parent_id in affected_parent_ids
+        for node in store.children_of(parent_id)
+    ]
+    assert after == before
+    assert first_remaining_id in [node['id'] for node in store.children_of(first_source_id)]
+    assert second_remaining_id in [node['id'] for node in store.children_of(second_source_id)]
+    assert existing_destination_id in [node['id'] for node in store.children_of(destination_id)]
+
+
 def test_transfer_nodes_to_parent_same_parent_appends_selected_roots(tmp_path):
     database_path = tmp_path / 'nodes.sqlite'
     store = NodeStore(database_path)
@@ -903,7 +1053,6 @@ def test_transfer_nodes_to_parent_can_move_all_source_children(tmp_path):
     [
         ([1, 1], 2, 'unique'),
         ([1, 99], 2, 'exist'),
-        ([1, 3], 2, 'same parent'),
         ([1], 99, 'Destination parent does not exist'),
         ([1], 1, 'Destination cannot'),
         ([1], 3, 'Destination cannot'),

@@ -60,7 +60,7 @@ BaseNode {
 
         function showDeleteRemorseItem() {
             deleteRemorse.execute(listItem, "Deleting", function() {
-                Database.deleteNode(baseNode.nodeId)
+                appWindow.deleteNodes(baseNode.nodeId)
                 nodePage.refreshView(true)
             } )
         }

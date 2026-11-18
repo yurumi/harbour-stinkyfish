@@ -80,7 +80,7 @@ In `python/harbour_stinkyfish/node_store.py`:
   stable and retain all nodes in child reads, including unknown types.
 - Treat a missing typed-data row as absent data rather than failing the page
   read. Do not infer or persist a default from its absence.
-- Include the new table in `delete_node()` cleanup so deleting a node and its
+- Include the new table in `delete_nodes()` cleanup so deleting a node and its
   descendants cannot leave orphaned typed data.
 - Keep the SQLite schema and read/write SQL consistent with the migration.
 

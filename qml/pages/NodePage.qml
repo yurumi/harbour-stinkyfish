@@ -282,7 +282,7 @@ Page {
                 }, PageStackAction.Immediate)
             }
             onDeleteRequested: {
-                var result = appWindow.deleteNode(nodeData.id)
+                var result = appWindow.deleteNodes(nodeData.id)
                 if (result && result.success === true) {
                     nodePage.refreshView()
                 } else {

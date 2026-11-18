@@ -92,9 +92,14 @@ def search_nodes(criteria: Dict[str, Any]) -> Dict[str, Any]:
     )
 
 
-def delete_node(node_id: int) -> Dict[str, Any]:
-    """Delete a node and its descendants, returning a result to QML."""
-    return _call_with_qml_result(lambda: node_store.delete_node(node_id))
+def delete_nodes(node_ids: int | List[int]) -> Dict[str, Any]:
+    """Delete selected node subtrees and return the result to QML."""
+    normalized_ids = (
+        [_normalize_qml_integer(node_id) for node_id in node_ids]
+        if isinstance(node_ids, list)
+        else _normalize_qml_integer(node_ids)
+    )
+    return _call_with_qml_result(lambda: node_store.delete_nodes(normalized_ids))
 
 
 def move_nodes_in_direction(node_ids: List[int], direction: str) -> Dict[str, Any]:

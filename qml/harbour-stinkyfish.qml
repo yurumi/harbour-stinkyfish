@@ -85,8 +85,8 @@ ApplicationWindow
         return _callPythonSync('update_calc', [nodeId, title, description, operator, value, mode])
     }
 
-    function deleteNode(nodeId) {
-        return _callPythonSync('delete_node', [nodeId])
+    function deleteNodes(nodeIds) {
+        return _callPythonSync('delete_nodes', [nodeIds])
     }
 
     function moveNodesInDirection(nodeIds, direction) {

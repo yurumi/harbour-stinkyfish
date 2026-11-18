@@ -81,33 +81,55 @@ class NodeStore:
         """Return matching nodes, paths, and type options for one search page."""
         return self._search.search(criteria)
 
-    def delete_node(self, node_id: int) -> None:
+    def delete_nodes(self, node_ids: int | List[int]) -> None:
+        """Delete selected subtrees atomically after normalizing overlapping roots."""
+        selected_ids = [node_ids] if type(node_ids) is int else node_ids
+        if not isinstance(selected_ids, list):
+            raise ValueError('Node IDs must be an integer or a non-empty list of integers')
+        self._validate_node_ids(selected_ids)
+
         connection: sqlite3.Connection = open_database(self.database_path)
+        connection.row_factory = sqlite3.Row
         try:
             with connection:
+                connection.execute('BEGIN IMMEDIATE')
+                placeholders = ', '.join('?' for _ in selected_ids)
+                selected_nodes = connection.execute(
+                    'SELECT id, parentId FROM NodeMetaData '
+                    f'WHERE id IN ({placeholders})',
+                    selected_ids,
+                ).fetchall()
+                if not selected_nodes and type(node_ids) is int:
+                    return
+                if len(selected_nodes) != len(selected_ids):
+                    raise ValueError('All selected nodes must exist')
+
+                normalized_root_ids = self._normalize_selected_roots(
+                    connection,
+                    selected_ids,
+                )
                 rows: List[sqlite3.Row] = connection.execute(
                     'WITH RECURSIVE descendants(id) AS ('
-                    'SELECT id FROM NodeMetaData WHERE id = ? '
+                    'SELECT id FROM NodeMetaData '
+                    f'WHERE id IN ({", ".join("?" for _ in normalized_root_ids)}) '
                     'UNION ALL '
                     'SELECT child.id FROM NodeMetaData AS child '
                     'JOIN descendants ON child.parentId = descendants.id'
                     ') '
                     'SELECT id FROM descendants',
-                    (node_id,),
+                    normalized_root_ids,
                 ).fetchall()
-                node_ids: List[int] = [row[0] for row in rows]
-                if not node_ids:
-                    return
+                subtree_ids: List[int] = [row[0] for row in rows]
 
-                placeholders: str = ', '.join('?' for _ in node_ids)
+                placeholders = ', '.join('?' for _ in subtree_ids)
                 for table in TYPED_DATA_TABLES:
                     connection.execute(
                         f'DELETE FROM {table} WHERE refId IN ({placeholders})',
-                        node_ids,
+                        subtree_ids,
                     )
                 connection.execute(
                     f'DELETE FROM NodeMetaData WHERE id IN ({placeholders})',
-                    node_ids,
+                    subtree_ids,
                 )
         finally:
             connection.close()
@@ -143,7 +165,7 @@ class NodeStore:
         node_ids: List[int],
         destination_parent_id: int,
     ) -> None:
-        """Move selected sibling subtrees to a destination parent atomically."""
+        """Move selected subtrees atomically, normalizing overlapping roots."""
         self._validate_node_ids(node_ids)
         if type(destination_parent_id) is not int:
             raise ValueError('Destination parent ID must be an integer')
@@ -153,23 +175,37 @@ class NodeStore:
         try:
             with connection:
                 connection.execute('BEGIN IMMEDIATE')
-                selected_nodes = self._get_selected_nodes(connection, node_ids)
-                source_parent_id = selected_nodes[0]['parentId']
+                selected_nodes = self._get_existing_nodes(connection, node_ids)
+                normalized_root_ids = self._normalize_selected_roots(connection, node_ids)
                 self._validate_transfer_destination(
                     connection,
-                    node_ids,
+                    normalized_root_ids,
                     destination_parent_id,
                 )
 
-                if source_parent_id == destination_parent_id:
-                    self._append_selected_siblings(connection, source_parent_id, node_ids)
+                source_parent_ids = {row['parentId'] for row in selected_nodes}
+                if len(source_parent_ids) == 1:
+                    source_parent_id = selected_nodes[0]['parentId']
+                    if source_parent_id == destination_parent_id:
+                        self._append_selected_siblings(
+                            connection,
+                            source_parent_id,
+                            normalized_root_ids,
+                        )
+                    else:
+                        self._move_nodes_to_new_parent(
+                            connection,
+                            source_parent_id,
+                            destination_parent_id,
+                            normalized_root_ids,
+                        )
                     return
 
-                self._move_nodes_to_new_parent(
+                self._move_roots_from_multiple_parents(
                     connection,
-                    source_parent_id,
                     destination_parent_id,
-                    node_ids,
+                    normalized_root_ids,
+                    selected_nodes,
                 )
         finally:
             connection.close()
@@ -264,6 +300,16 @@ class NodeStore:
         connection: sqlite3.Connection,
         node_ids: List[int],
     ) -> List[sqlite3.Row]:
+        rows = NodeStore._get_existing_nodes(connection, node_ids)
+        if len({row['parentId'] for row in rows}) != 1:
+            raise ValueError('All selected nodes must share the same parent')
+        return rows
+
+    @staticmethod
+    def _get_existing_nodes(
+        connection: sqlite3.Connection,
+        node_ids: List[int],
+    ) -> List[sqlite3.Row]:
         placeholders = ', '.join('?' for _ in node_ids)
         rows = connection.execute(
             f'SELECT id, parentId FROM NodeMetaData WHERE id IN ({placeholders})',
@@ -271,9 +317,31 @@ class NodeStore:
         ).fetchall()
         if len(rows) != len(node_ids):
             raise ValueError('All selected nodes must exist')
-        if len({row['parentId'] for row in rows}) != 1:
-            raise ValueError('All selected nodes must share the same parent')
         return rows
+
+    @staticmethod
+    def _normalize_selected_roots(
+        connection: sqlite3.Connection,
+        node_ids: List[int],
+    ) -> List[int]:
+        placeholders = ', '.join('?' for _ in node_ids)
+        ancestors = connection.execute(
+            'WITH RECURSIVE ancestors(node_id, ancestor_id) AS ('
+            'SELECT id, parentId FROM NodeMetaData '
+            f'WHERE id IN ({placeholders}) '
+            'UNION ALL '
+            'SELECT ancestors.node_id, parent.parentId FROM ancestors '
+            'JOIN NodeMetaData AS parent ON parent.id = ancestors.ancestor_id '
+            'WHERE ancestors.ancestor_id IS NOT NULL'
+            ') '
+            'SELECT node_id, ancestor_id FROM ancestors',
+            node_ids,
+        ).fetchall()
+        selected_ids = set(node_ids)
+        covered_ids = {
+            row['node_id'] for row in ancestors if row['ancestor_id'] in selected_ids
+        }
+        return [node_id for node_id in node_ids if node_id not in covered_ids]
 
     @staticmethod
     def _append_selected_siblings(
@@ -320,5 +388,36 @@ class NodeStore:
         NodeStore._write_sibling_order(
             connection,
             all_destination_siblings,
+            destination_ids,
+        )
+
+    @staticmethod
+    def _move_roots_from_multiple_parents(
+        connection: sqlite3.Connection,
+        destination_parent_id: int,
+        root_ids: List[int],
+        selected_nodes: List[sqlite3.Row],
+    ) -> None:
+        roots_by_parent: Dict[int | None, set[int]] = {}
+        root_id_set = set(root_ids)
+        for row in selected_nodes:
+            if row['id'] in root_id_set:
+                roots_by_parent.setdefault(row['parentId'], set()).add(row['id'])
+
+        for parent_id, moved_ids in roots_by_parent.items():
+            siblings = NodeStore._get_children(connection, parent_id)
+            remaining_ids = [row['id'] for row in siblings if row['id'] not in moved_ids]
+            NodeStore._write_sibling_order(connection, siblings, remaining_ids)
+
+        connection.executemany(
+            'UPDATE NodeMetaData SET parentId = ? WHERE id = ?',
+            ((destination_parent_id, node_id) for node_id in root_ids),
+        )
+        destination_siblings = NodeStore._get_children(connection, destination_parent_id)
+        destination_ids = [row['id'] for row in destination_siblings if row['id'] not in root_ids]
+        destination_ids.extend(root_ids)
+        NodeStore._write_sibling_order(
+            connection,
+            destination_siblings,
             destination_ids,
         )

@@ -14,7 +14,7 @@ BaseNode {
 
         function showDeleteRemorseItem() {
             deleteRemorse.execute(listItem, "Deleting", function() {
-                var result = appWindow.deleteNode(baseNode.nodeId)
+                var result = appWindow.deleteNodes(baseNode.nodeId)
                 if (result.success) {
                     nodePage.refreshView(true)
                 } else {

@@ -174,12 +174,25 @@ def test_todo_create_validation_errors_are_returned_to_qml(entry_point):
     assert 'TODO status' in result['error']
 
 
-def test_node_delete_result_is_returned_to_qml(entry_point):
+def test_delete_nodes_result_is_returned_to_qml(entry_point):
     create_result = entry_point.create_note(0, 'Delete me', '')
 
-    delete_result = entry_point.delete_node(create_result['node_id'])
+    delete_result = entry_point.delete_nodes(create_result['node_id'])
 
     assert delete_result == {'success': True}
+    assert entry_point.node_by_id(create_result['node_id']) is None
+
+
+def test_delete_nodes_normalizes_qml_integer_lists(entry_point):
+    node_ids = [
+        entry_point.create_note(0, title, '')['node_id']
+        for title in ['Delete first', 'Delete second']
+    ]
+
+    result = entry_point.delete_nodes([float(node_id) for node_id in node_ids])
+
+    assert result == {'success': True}
+    assert all(entry_point.node_by_id(node_id) is None for node_id in node_ids)
 
 
 def test_search_results_are_returned_in_the_qml_result_contract(entry_point):
@@ -237,14 +250,14 @@ def test_search_entry_point_returns_structured_validation_error(entry_point):
     assert 'invalid' in result['error']
 
 
-def test_node_delete_failure_is_returned_and_preserves_node(entry_point, monkeypatch):
+def test_delete_nodes_failure_is_returned_and_preserves_node(entry_point, monkeypatch):
     create_result = entry_point.create_note(0, 'Keep me', '')
 
-    def reject_delete(node_id):
+    def reject_delete(node_ids):
         raise RuntimeError('Delete rejected')
 
-    monkeypatch.setattr(entry_point.node_store, 'delete_node', reject_delete)
-    delete_result = entry_point.delete_node(create_result['node_id'])
+    monkeypatch.setattr(entry_point.node_store, 'delete_nodes', reject_delete)
+    delete_result = entry_point.delete_nodes(create_result['node_id'])
 
     assert delete_result == {'success': False, 'error': 'Delete rejected'}
     assert entry_point.node_by_id(create_result['node_id']) is not None

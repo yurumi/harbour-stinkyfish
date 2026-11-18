@@ -276,30 +276,6 @@ function getNodeDataCalc(id)
     return data    
 }
 
-function deleteNode(id)
-{
-     var childNodes = getChildNodes(id);
-    for(var i=0; i<childNodes.rows.length; ++i){
-	deleteNode(childNodes.rows[i].id);
-    }
-
-    instance().transaction(function(tx) {
-    	var rs = tx.executeSql("DELETE FROM NodeMetaData WHERE id=?", [id])
-    });
-
-    // Workaround for unsupported FOREIGN KEY (ON DELETE CASCADE)
-    instance().transaction(function(tx) {
-    	var rs = tx.executeSql("DELETE FROM NodeDataTodo WHERE refId=?", [id])
-    });    
-    instance().transaction(function(tx) {
-    	var rs = tx.executeSql("DELETE FROM NodeDataNote WHERE refId=?", [id])
-    });
-    instance().transaction(function(tx) {
-    	var rs = tx.executeSql("DELETE FROM NodeDataCalc WHERE refId=?", [id])
-    });    
-
-}
-
 function cutNodes(selectedIds)
 {
     var db = instance();
