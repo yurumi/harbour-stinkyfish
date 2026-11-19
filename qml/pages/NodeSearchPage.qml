@@ -7,6 +7,8 @@ Page {
     id: nodeSearchPage
 
     property int anchorNodeId: -1
+    property bool isSearchSelectionMode: false
+    property var selectedSearchNodeIds: []
     property int searchRequestId: 0
     property bool hasActiveCriteria: false
     property bool searchCompleted: false
@@ -47,6 +49,9 @@ Page {
     }
 
     function scheduleSearch() {
+        if (isSearchSelectionMode) {
+            return
+        }
         searchRequestId++
         searchDebounceTimer.stop()
         searchResultRows = []
@@ -283,7 +288,8 @@ Page {
     }
 
     function runSearch(appendResults) {
-        if (!hasActiveCriteria || dateValidationError.length > 0) {
+        if (isSearchSelectionMode || !hasActiveCriteria
+                || dateValidationError.length > 0) {
             return
         }
         var requestId = searchRequestId
@@ -308,10 +314,34 @@ Page {
     }
 
     function loadMoreResults() {
-        if (!hasMoreSearchResults || isLoadingMoreResults) {
+        if (isSearchSelectionMode || !hasMoreSearchResults || isLoadingMoreResults) {
             return
         }
         runSearch(true)
+    }
+
+    function enterSearchSelectionMode(nodeId) {
+        searchDebounceTimer.stop()
+        searchRequestId++
+        isLoadingMoreResults = false
+        isSearchSelectionMode = true
+        selectedSearchNodeIds = [nodeId]
+    }
+
+    function toggleSearchNodeSelection(nodeId) {
+        var updatedSelection = selectedSearchNodeIds.slice()
+        var selectedIndex = updatedSelection.indexOf(nodeId)
+        if (selectedIndex === -1) {
+            updatedSelection.push(nodeId)
+        } else {
+            updatedSelection.splice(selectedIndex, 1)
+        }
+        selectedSearchNodeIds = updatedSelection
+    }
+
+    function exitSearchSelectionMode() {
+        isSearchSelectionMode = false
+        selectedSearchNodeIds = []
     }
 
     function handleSearchResultDelete(row) {
@@ -392,11 +422,18 @@ Page {
         NodeRow {
             id: searchNodeRow
             width: parent.width
-            selectionMode: false
+            selectionMode: nodeSearchPage.isSearchSelectionMode
+            selected: nodeSearchPage.selectedSearchNodeIds.indexOf(nodeData.id) !== -1
             cutPendingMode: false
             property var searchResult: null
             onOpenRequested: nodeSearchPage.openSearchResult(searchResult)
             onDeleteRequested: nodeSearchPage.handleSearchResultDelete(searchNodeRow)
+            onSelectionToggleRequested: nodeSearchPage.toggleSearchNodeSelection(
+                                            searchNodeRow.nodeData.id
+                                        )
+            onSelectionModeRequested: nodeSearchPage.enterSearchSelectionMode(
+                                          searchNodeRow.nodeData.id
+                                      )
         }
     }
 
@@ -418,6 +455,7 @@ Page {
                 width: parent.width
                 label: qsTr("Search scope")
                 currentIndex: 1
+                enabled: !nodeSearchPage.isSearchSelectionMode
 
                 menu: ContextMenu {
                     MenuItem { text: qsTr("Current level") }
@@ -431,6 +469,7 @@ Page {
             ExpandingSection {
                 title: qsTr("Filters")
                 expanded: false
+                enabled: !nodeSearchPage.isSearchSelectionMode
                 content.sourceComponent: Component {
                     Column {
                         width: parent.width
@@ -523,7 +562,15 @@ Page {
                 width: parent.width
                 label: qsTr("Query")
                 placeholderText: qsTr("Search nodes")
+                enabled: !nodeSearchPage.isSearchSelectionMode
                 onTextChanged: nodeSearchPage.scheduleSearch()
+            }
+
+            Button {
+                width: parent.width
+                visible: nodeSearchPage.isSearchSelectionMode
+                text: qsTr("Cancel selection")
+                onClicked: nodeSearchPage.exitSearchSelectionMode()
             }
 
             Label {
@@ -573,6 +620,7 @@ Page {
             Button {
                 width: parent.width
                 visible: nodeSearchPage.hasMoreSearchResults
+                         && !nodeSearchPage.isSearchSelectionMode
                 enabled: !nodeSearchPage.isLoadingMoreResults
                 text: nodeSearchPage.isLoadingMoreResults
                       ? qsTr("Loading…") : qsTr("Load more")
