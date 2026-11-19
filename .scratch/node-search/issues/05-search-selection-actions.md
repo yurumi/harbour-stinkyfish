@@ -1,6 +1,6 @@
 # Add cross-parent selection and bulk actions to Search
 
-Status: implemented
+Status: resolved
 
 ## Goal
 

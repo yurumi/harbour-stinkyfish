@@ -1,6 +1,6 @@
 # Integrate and validate hierarchical node search
 
-Status: ready-for-agent
+Status: resolved
 
 ## Goal
 

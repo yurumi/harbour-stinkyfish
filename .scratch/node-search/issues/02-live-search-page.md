@@ -1,6 +1,6 @@
 # Add live Search page and field controls
 
-Status: implemented
+Status: resolved
 
 ## Goal
 

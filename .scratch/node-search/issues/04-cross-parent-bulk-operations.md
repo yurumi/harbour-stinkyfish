@@ -1,6 +1,6 @@
 # Support atomic cross-parent subtree Cut and Delete
 
-Status: implemented
+Status: resolved
 
 ## Goal
 

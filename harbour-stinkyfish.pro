@@ -37,13 +37,13 @@ CONFIG += sailfishapp_i18n
 TRANSLATIONS += translations/harbour-stinkyfish-de.ts
 
 DISTFILES += \
-    qml/Delegates/BaseNode.qml \
-    qml/Delegates/NodeCalcDelegate.qml \
-    qml/Delegates/NodeNoteDelegate.qml \
-    qml/Delegates/NodeTodoDelegate.qml \
+    qml/harbour-stinkyfish.qml \
+    qml/cover/CoverPage.qml \
     qml/js/Database.js \
     qml/js/NodeTypeRegistry.js \
     qml/pages/NodePage.qml \
+    qml/pages/NodeSearchPage.qml \
+    qml/pages/NodeTypeFilterPage.qml \
     qml/components/MoveActionsOverlay.qml \
     qml/delegates/BaseNode.qml \
     qml/delegates/NodeCalcDelegate.qml \

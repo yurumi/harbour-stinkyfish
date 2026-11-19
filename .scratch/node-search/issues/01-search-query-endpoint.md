@@ -1,6 +1,6 @@
 # Add scope-aware node search query endpoint
 
-Status: implemented
+Status: resolved
 
 ## Goal
 
