@@ -1,14 +1,19 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 
+import "../components"
 import "../delegates"
 
 Page {
     id: nodeSearchPage
 
     property int anchorNodeId: -1
+    property var launchNodePage: null
     property bool isSearchSelectionMode: false
     property var selectedSearchNodeIds: []
+    property int selectedSearchScopeIndex: 1
+    property string searchQuery: ""
+    property var searchQueryField: null
     property int searchRequestId: 0
     property bool hasActiveCriteria: false
     property bool searchCompleted: false
@@ -22,7 +27,7 @@ Page {
     property string dateValidationError: ""
     property int searchResultCount: 0
     property int nextSearchResultsOffset: 0
-    property string lastSearchResultsGroupKey: ""
+    property var searchGroupTitlesByKey: ({})
     property bool hasMoreSearchResults: false
     property bool isLoadingMoreResults: false
     readonly property int searchBatchSize: 50
@@ -39,16 +44,12 @@ Page {
     readonly property var dateOperators: ["", "before", "after", "between"]
 
     onStatusChanged: {
-        if (status === PageStatus.Active) {
-            queryField.forceActiveFocus()
+        if (status === PageStatus.Active && searchQueryField) {
+            searchQueryField.forceActiveFocus()
         }
     }
 
-    ListModel {
-        id: groupedSearchResultsModel
-    }
-
-    RemorseItem {
+    RemorsePopup {
         id: bulkDeleteRemorse
     }
 
@@ -59,16 +60,15 @@ Page {
         searchRequestId++
         searchDebounceTimer.stop()
         searchResultRows = []
-        groupedSearchResultsModel.clear()
         searchResultCount = 0
         nextSearchResultsOffset = 0
-        lastSearchResultsGroupKey = ""
+        searchGroupTitlesByKey = ({})
         hasMoreSearchResults = false
         isLoadingMoreResults = false
         searchCompleted = false
         searchError = ""
 
-        hasActiveCriteria = queryField.text.trim().length >= 2
+        hasActiveCriteria = searchQuery.trim().length >= 2
                             || selectedNodeTypes.length > 0
                             || selectedPriorities.length > 0
                             || selectedDateOperator.length > 0
@@ -215,60 +215,32 @@ Page {
         return { "key": groupKey, "title": groupTitle }
     }
 
-    function buildGroupedSearchResults(resultRows, continuingGroupKey, firstResultIndex) {
-        var displayRows = []
-        var previousGroupKey = continuingGroupKey === undefined
-                               ? null : continuingGroupKey
+    function addSearchGroupMetadata(resultRows) {
+        var groupedRows = []
+        var groupTitles = {}
+        for (var existingKey in searchGroupTitlesByKey) {
+            groupTitles[existingKey] = searchGroupTitlesByKey[existingKey]
+        }
 
         for (var rowIndex = 0; rowIndex < resultRows.length; rowIndex++) {
             var result = resultRows[rowIndex]
             var groupInfo = searchResultGroupInfo(result)
-
-            if (groupInfo.key !== previousGroupKey) {
-                if (groupInfo.title.length > 0) {
-                    displayRows.push({
-                        "isGroupHeader": true,
-                        "title": groupInfo.title,
-                        "resultIndex": -1
-                    })
-                }
-                previousGroupKey = groupInfo.key
-            }
-            displayRows.push({
-                "isGroupHeader": false,
-                "title": "",
-                "resultIndex": firstResultIndex + rowIndex
+            groupTitles[groupInfo.key] = groupInfo.title
+            groupedRows.push({
+                "node": result.node,
+                "parent_path": result.parent_path || [],
+                "searchGroupKey": groupInfo.key
             })
         }
-
-        return displayRows
-    }
-
-    function appendGroupedSearchResults(displayRows) {
-        for (var rowIndex = 0; rowIndex < displayRows.length; rowIndex++) {
-            groupedSearchResultsModel.append(displayRows[rowIndex])
-        }
+        searchGroupTitlesByKey = groupTitles
+        return groupedRows
     }
 
     function appendSearchBatch(batchRows, appendResults) {
-        var firstResultIndex = appendResults ? searchResultRows.length : 0
-        var continuationGroupKey = appendResults && searchResultRows.length > 0
-                                   ? lastSearchResultsGroupKey : null
-
-        if (appendResults) {
-            searchResultRows = searchResultRows.concat(batchRows)
-        } else {
-            searchResultRows = batchRows
-            groupedSearchResultsModel.clear()
-        }
-        appendGroupedSearchResults(
-            buildGroupedSearchResults(batchRows, continuationGroupKey, firstResultIndex)
-        )
-        if (batchRows.length > 0) {
-            lastSearchResultsGroupKey = searchResultGroupInfo(
-                batchRows[batchRows.length - 1]
-            ).key
-        }
+        var groupedRows = addSearchGroupMetadata(batchRows)
+        searchResultRows = appendResults
+                            ? searchResultRows.concat(groupedRows)
+                            : groupedRows
     }
 
     function handleSearchResponse(response, requestId, appendResults) {
@@ -300,19 +272,21 @@ Page {
         var requestedOffset = appendResults ? nextSearchResultsOffset : 0
         isLoadingMoreResults = appendResults
         searchError = ""
-        appWindow.searchNodes({
+        var criteria = {
             "anchor_id": anchorNodeId,
-            "scope": searchScopes[scopeCombo.currentIndex],
-            "query": queryField.text.trim(),
+            "scope": searchScopes[selectedSearchScopeIndex],
+            "query": searchQuery.trim(),
             "node_types": selectedNodeTypes,
             "priorities": selectedPriorities,
-            "date_operator": selectedDateOperator.length > 0
-                             ? selectedDateOperator : null,
             "date_start": dueDateStart.trim(),
             "date_end": dueDateEnd.trim(),
             "offset": requestedOffset,
             "query_batch_size": searchBatchSize
-        }, function (response) {
+        }
+        if (selectedDateOperator.length > 0) {
+            criteria.date_operator = selectedDateOperator
+        }
+        appWindow.searchNodes(criteria, function (response) {
             nodeSearchPage.handleSearchResponse(response, requestId, appendResults)
         })
     }
@@ -370,6 +344,24 @@ Page {
             }
         }
         return normalizedIds
+    }
+
+    function cutSelectedSearchNodes() {
+        var nodeIds = normalizedSelectedSearchNodeIds()
+        if (nodeIds.length === 0) {
+            return
+        }
+        if (!launchNodePage) {
+            searchError = qsTr("Could not return to the page that launched Search.")
+            searchCompleted = true
+            return
+        }
+
+        appWindow.pendingCutNodeIds = nodeIds
+        appWindow.state = "CUT_PENDING"
+        isSearchSelectionMode = false
+        selectedSearchNodeIds = []
+        pageStack.pop(launchNodePage, PageStackAction.Immediate)
     }
 
     function deleteSelectedSearchNodes() {
@@ -450,49 +442,16 @@ Page {
         DatePickerDialog { }
     }
 
-    Component {
-        id: searchGroupHeaderComponent
-
-        Label {
-            property string groupTitle: ""
-            x: Theme.horizontalPageMargin
-            width: parent.width - Theme.horizontalPageMargin * 2
-            text: groupTitle
-            color: Theme.secondaryColor
-            font.pixelSize: Theme.fontSizeSmall
-            wrapMode: Text.WordWrap
-        }
-    }
-
-    Component {
-        id: searchNodeRowComponent
-
-        NodeRow {
-            id: searchNodeRow
-            width: parent.width
-            selectionMode: nodeSearchPage.isSearchSelectionMode
-            selected: nodeSearchPage.selectedSearchNodeIds.indexOf(nodeData.id) !== -1
-            cutPendingMode: false
-            property var searchResult: null
-            onOpenRequested: nodeSearchPage.openSearchResult(searchResult)
-            onDeleteRequested: nodeSearchPage.handleSearchResultDelete(searchNodeRow)
-            onSelectionToggleRequested: nodeSearchPage.toggleSearchNodeSelection(
-                                            searchNodeRow.nodeData.id
-                                        )
-            onSelectionModeRequested: nodeSearchPage.enterSearchSelectionMode(
-                                          searchNodeRow.nodeData.id
-                                      )
-        }
-    }
-
-    SilicaFlickable {
+    SilicaListView {
+        id: searchResultsList
         anchors.fill: parent
-        contentWidth: width
-        contentHeight: searchControls.height
+        model: nodeSearchPage.searchResultRows
+        spacing: 0
 
-        Column {
+        header: Component {
+            Column {
             id: searchControls
-            width: parent.width
+            width: searchResultsList.width
 
             PageHeader {
                 title: qsTr("Search")
@@ -502,7 +461,7 @@ Page {
                 id: scopeCombo
                 width: parent.width
                 label: qsTr("Search scope")
-                currentIndex: 1
+                currentIndex: nodeSearchPage.selectedSearchScopeIndex
                 enabled: !nodeSearchPage.isSearchSelectionMode
 
                 menu: ContextMenu {
@@ -511,7 +470,10 @@ Page {
                     MenuItem { text: qsTr("All nodes") }
                 }
 
-                onCurrentIndexChanged: nodeSearchPage.scheduleSearch()
+                onCurrentIndexChanged: {
+                    nodeSearchPage.selectedSearchScopeIndex = currentIndex
+                    nodeSearchPage.scheduleSearch()
+                }
             }
 
             ExpandingSection {
@@ -611,29 +573,17 @@ Page {
                 label: qsTr("Query")
                 placeholderText: qsTr("Search nodes")
                 enabled: !nodeSearchPage.isSearchSelectionMode
-                onTextChanged: nodeSearchPage.scheduleSearch()
-            }
-
-            Button {
-                width: parent.width
-                visible: nodeSearchPage.isSearchSelectionMode
-                text: qsTr("Cancel selection")
-                onClicked: nodeSearchPage.exitSearchSelectionMode()
-            }
-
-            Button {
-                id: bulkDeleteButton
-                width: parent.width
-                visible: nodeSearchPage.isSearchSelectionMode
-                enabled: nodeSearchPage.normalizedSelectedSearchNodeIds().length > 0
-                text: qsTr("Delete")
-                onClicked: bulkDeleteRemorse.execute(
-                               bulkDeleteButton,
-                               qsTr("Deleting"),
-                               function () {
-                                   nodeSearchPage.deleteSelectedSearchNodes()
-                               }
-                           )
+                text: nodeSearchPage.searchQuery
+                onTextChanged: {
+                    nodeSearchPage.searchQuery = text
+                    nodeSearchPage.scheduleSearch()
+                }
+                Component.onCompleted: {
+                    nodeSearchPage.searchQueryField = queryField
+                    if (nodeSearchPage.status === PageStatus.Active) {
+                        queryField.forceActiveFocus()
+                    }
+                }
             }
 
             Label {
@@ -652,36 +602,47 @@ Page {
                         : qsTr("%1 matches").arg(nodeSearchPage.searchResultCount)
             }
 
-            Repeater {
-                model: groupedSearchResultsModel
-
-                delegate: Loader {
-                    id: searchDisplayItem
-                    width: searchControls.width
-                    property bool isGroupHeader: model.isGroupHeader
-                    property string groupTitle: model.title
-                    property int resultIndex: model.resultIndex
-                    sourceComponent: isGroupHeader
-                                     ? searchGroupHeaderComponent
-                                     : searchNodeRowComponent
-                    height: !item ? 0
-                            : isGroupHeader
-                              ? item.implicitHeight + Theme.paddingMedium
-                              : item.contentHeight
-
-                    onLoaded: {
-                        if (isGroupHeader) {
-                            item.groupTitle = groupTitle
-                        } else {
-                            item.searchResult = nodeSearchPage.searchResultRows[resultIndex]
-                            item.nodeData = item.searchResult.node
-                        }
-                    }
-                }
             }
+        }
 
+        section.property: "searchGroupKey"
+        section.criteria: ViewSection.FullString
+        section.delegate: Component {
+            Label {
+                x: Theme.horizontalPageMargin
+                width: searchResultsList.width - Theme.horizontalPageMargin * 2
+                height: section.length > 0
+                        ? implicitHeight + Theme.paddingMedium : 0
+                text: nodeSearchPage.searchGroupTitlesByKey[section] || ""
+                color: Theme.secondaryColor
+                font.pixelSize: Theme.fontSizeSmall
+                wrapMode: Text.WordWrap
+            }
+        }
+
+        delegate: NodeRow {
+            id: searchNodeRow
+            width: searchResultsList.width
+            nodeData: modelData.node
+            property var searchResult: modelData
+            selectionMode: nodeSearchPage.isSearchSelectionMode
+            selected: nodeSearchPage.selectedSearchNodeIds.indexOf(
+                          nodeData.id
+                      ) !== -1
+            cutPendingMode: false
+            onOpenRequested: nodeSearchPage.openSearchResult(searchResult)
+            onDeleteRequested: nodeSearchPage.handleSearchResultDelete(searchNodeRow)
+            onSelectionToggleRequested: nodeSearchPage.toggleSearchNodeSelection(
+                                            nodeData.id
+                                        )
+            onSelectionModeRequested: nodeSearchPage.enterSearchSelectionMode(
+                                          nodeData.id
+                                      )
+        }
+
+        footer: Component {
             Button {
-                width: parent.width
+                width: searchResultsList.width
                 visible: nodeSearchPage.hasMoreSearchResults
                          && !nodeSearchPage.isSearchSelectionMode
                 enabled: !nodeSearchPage.isLoadingMoreResults
@@ -692,5 +653,44 @@ Page {
         }
 
         VerticalScrollDecorator { }
+    }
+
+    MoveActionsOverlay {
+        id: searchSelectionOverlay
+        isSearchSelectionMode: nodeSearchPage.isSearchSelectionMode
+        cutEnabled: nodeSearchPage.normalizedSelectedSearchNodeIds().length > 0
+        deleteEnabled: nodeSearchPage.normalizedSelectedSearchNodeIds().length > 0
+        onCutRequested: nodeSearchPage.cutSelectedSearchNodes()
+        onDeleteRequested: bulkDeleteRemorse.execute(
+                               qsTr("Deleting"),
+                               function () {
+                                   nodeSearchPage.deleteSelectedSearchNodes()
+                               }
+                           )
+        onCancelRequested: nodeSearchPage.exitSearchSelectionMode()
+        onDismissed: nodeSearchPage.exitSearchSelectionMode()
+    }
+
+    Rectangle {
+        id: selectionCountBadge
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.topMargin: Theme.itemSizeLarge + Theme.paddingMedium
+        anchors.leftMargin: Theme.paddingMedium
+        width: selectionCountLabel.implicitWidth + Theme.paddingMedium * 2
+        height: selectionCountLabel.implicitHeight + Theme.paddingSmall * 2
+        radius: Theme.paddingSmall
+        color: Theme.rgba(Theme.overlayBackgroundColor, 0.72)
+        visible: nodeSearchPage.isSearchSelectionMode
+        z: 2
+
+        Label {
+            id: selectionCountLabel
+            anchors.centerIn: parent
+            text: qsTr("%1 selected").arg(
+                      nodeSearchPage.normalizedSelectedSearchNodeIds().length
+                  )
+            color: Theme.primaryColor
+        }
     }
 }

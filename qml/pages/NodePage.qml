@@ -224,7 +224,8 @@ Page {
                 text: qsTr("Search")
                 visible: appWindow.state === "VIEW"
                 onClicked: pageStack.push(Qt.resolvedUrl("NodeSearchPage.qml"), {
-                    "anchorNodeId": nodePage.parentNodeId
+                    "anchorNodeId": nodePage.parentNodeId,
+                    "launchNodePage": nodePage
                 })
             }
 

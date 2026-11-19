@@ -6,7 +6,9 @@ DockedPanel {
 
     property bool isSelectionModeActive: false
     property bool isCutPending: false
+    property bool isSearchSelectionMode: false
     property bool cutEnabled: false
+    property bool deleteEnabled: false
     property bool cancelEnabled: false
     property bool moveTopEnabled: false
     property bool moveUpEnabled: false
@@ -14,12 +16,13 @@ DockedPanel {
     property bool moveBottomEnabled: false
     signal moveRequested(string direction)
     signal cutRequested()
+    signal deleteRequested()
     signal pasteRequested()
     signal cancelRequested()
     signal dismissed()
 
     function syncVisibility() {
-        if (isSelectionModeActive || isCutPending) {
+        if (isSelectionModeActive || isCutPending || isSearchSelectionMode) {
             show()
         } else {
             hide()
@@ -36,9 +39,11 @@ DockedPanel {
     Component.onCompleted: syncVisibility()
     onIsSelectionModeActiveChanged: syncVisibility()
     onIsCutPendingChanged: syncVisibility()
+    onIsSearchSelectionModeChanged: syncVisibility()
 
     onOpenChanged: {
-        if (!open && (isSelectionModeActive || isCutPending)) {
+        if (!open && (isSelectionModeActive || isCutPending
+                      || isSearchSelectionMode)) {
             dismissed()
         }
     }
@@ -201,6 +206,59 @@ DockedPanel {
         Accessible.name: qsTr("Cut")
         z: 1
         onClicked: overlay.cutRequested()
+    }
+
+    Column {
+        anchors.centerIn: parent
+        spacing: Theme.paddingMedium
+        visible: overlay.isSearchSelectionMode
+        z: 1
+
+        IconButton {
+            width: Theme.itemSizeExtraLarge * 1.2
+            height: Theme.itemSizeExtraLarge * 1.2
+            icon.source: Qt.resolvedUrl("../icons/scissors.svg")
+            icon.width: Theme.iconSizeLarge
+            icon.height: Theme.iconSizeLarge
+            icon.fillMode: Image.PreserveAspectFit
+            enabled: overlay.cutEnabled
+            Accessible.name: qsTr("Cut")
+            onClicked: overlay.cutRequested()
+        }
+
+        Rectangle {
+            width: Theme.itemSizeLarge
+            height: 1
+            anchors.horizontalCenter: parent.horizontalCenter
+            color: Theme.secondaryColor
+            opacity: 0.55
+        }
+
+        IconButton {
+            width: Theme.itemSizeExtraLarge * 1.2
+            height: Theme.itemSizeExtraLarge * 1.2
+            icon.source: "image://theme/icon-m-delete"
+            icon.width: Theme.iconSizeLarge
+            icon.height: Theme.iconSizeLarge
+            enabled: overlay.deleteEnabled
+            Accessible.name: qsTr("Delete")
+            onClicked: overlay.deleteRequested()
+        }
+    }
+
+    IconButton {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Theme.paddingMedium
+        visible: overlay.isSearchSelectionMode
+        width: Theme.itemSizeExtraLarge * 1.2
+        height: Theme.itemSizeExtraLarge * 1.2
+        icon.source: "image://theme/icon-m-cancel"
+        icon.width: Theme.iconSizeLarge
+        icon.height: Theme.iconSizeLarge
+        Accessible.name: qsTr("Cancel")
+        z: 1
+        onClicked: overlay.cancelRequested()
     }
 
     Column {
