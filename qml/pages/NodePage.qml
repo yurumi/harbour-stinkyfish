@@ -301,6 +301,9 @@ Page {
         isCutPending: appWindow.state === "CUT_PENDING"
         cutEnabled: nodePage.selectedNodeIds.length > 0
         cancelEnabled: appWindow.pendingCutNodeIds.length > 0
+        selectionCount: appWindow.state === "CUT_PENDING"
+                        ? appWindow.pendingCutNodeIds.length
+                        : nodePage.selectedNodeIds.length
         moveTopEnabled: nodePage.canMoveSelection("top")
         moveUpEnabled: nodePage.canMoveSelection("up")
         moveDownEnabled: nodePage.canMoveSelection("down")
@@ -318,26 +321,4 @@ Page {
         }
     }
 
-    Rectangle {
-        id: selectionCountBadge
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: Theme.paddingMedium
-        anchors.leftMargin: Theme.paddingMedium
-        width: selectionCountLabel.implicitWidth + Theme.paddingMedium * 2
-        height: selectionCountLabel.implicitHeight + Theme.paddingSmall * 2
-        radius: Theme.paddingSmall
-        color: Theme.rgba(Theme.overlayBackgroundColor, 0.72)
-        visible: appWindow.state === "SELECT" || appWindow.state === "CUT_PENDING"
-        z: 2
-
-        Label {
-            id: selectionCountLabel
-            anchors.centerIn: parent
-            text: appWindow.state === "CUT_PENDING"
-                  ? qsTr("%1 cut").arg(appWindow.pendingCutNodeIds.length)
-                  : qsTr("%1 selected").arg(nodePage.selectedNodeIds.length)
-            color: Theme.primaryColor
-        }
-    }
 }

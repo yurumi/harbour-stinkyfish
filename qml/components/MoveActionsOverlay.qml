@@ -10,10 +10,14 @@ DockedPanel {
     property bool cutEnabled: false
     property bool deleteEnabled: false
     property bool cancelEnabled: false
+    property int selectionCount: 0
     property bool moveTopEnabled: false
     property bool moveUpEnabled: false
     property bool moveDownEnabled: false
     property bool moveBottomEnabled: false
+    readonly property string selectionCountText: isCutPending
+                                                  ? qsTr("%1 cut").arg(selectionCount)
+                                                  : qsTr("%1 selected").arg(selectionCount)
     signal moveRequested(string direction)
     signal cutRequested()
     signal deleteRequested()
@@ -162,11 +166,21 @@ DockedPanel {
         }
 
         Rectangle {
-            width: Theme.itemSizeLarge
-            height: 1
-            anchors.horizontalCenter: parent.horizontalCenter
-            color: Theme.secondaryColor
-            opacity: 0.55
+            width: Theme.itemSizeExtraLarge * 1.2
+            height: normalSelectionCountLabel.implicitHeight + Theme.paddingSmall * 2
+            radius: Theme.paddingSmall
+            color: Theme.rgba(Theme.highlightBackgroundColor, 0.2)
+
+            Label {
+                id: normalSelectionCountLabel
+                anchors.fill: parent
+                text: overlay.selectionCountText
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                wrapMode: Text.WordWrap
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.primaryColor
+            }
         }
 
         IconButton {
@@ -227,11 +241,21 @@ DockedPanel {
         }
 
         Rectangle {
-            width: Theme.itemSizeLarge
-            height: 1
-            anchors.horizontalCenter: parent.horizontalCenter
-            color: Theme.secondaryColor
-            opacity: 0.55
+            width: Theme.itemSizeExtraLarge * 1.2
+            height: searchSelectionCountLabel.implicitHeight + Theme.paddingSmall * 2
+            radius: Theme.paddingSmall
+            color: Theme.rgba(Theme.highlightBackgroundColor, 0.2)
+
+            Label {
+                id: searchSelectionCountLabel
+                anchors.fill: parent
+                text: overlay.selectionCountText
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                wrapMode: Text.WordWrap
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.primaryColor
+            }
         }
 
         IconButton {
@@ -243,6 +267,27 @@ DockedPanel {
             enabled: overlay.deleteEnabled
             Accessible.name: qsTr("Delete")
             onClicked: overlay.deleteRequested()
+        }
+    }
+
+    Rectangle {
+        anchors.centerIn: parent
+        width: Theme.itemSizeExtraLarge * 1.2
+        height: pendingCutCountLabel.implicitHeight + Theme.paddingSmall * 2
+        radius: Theme.paddingSmall
+        color: Theme.rgba(Theme.highlightBackgroundColor, 0.2)
+        visible: overlay.isCutPending
+        z: 1
+
+        Label {
+            id: pendingCutCountLabel
+            anchors.fill: parent
+            text: overlay.selectionCountText
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            wrapMode: Text.WordWrap
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.primaryColor
         }
     }
 

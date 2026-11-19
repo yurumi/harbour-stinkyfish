@@ -660,6 +660,7 @@ Page {
         isSearchSelectionMode: nodeSearchPage.isSearchSelectionMode
         cutEnabled: nodeSearchPage.normalizedSelectedSearchNodeIds().length > 0
         deleteEnabled: nodeSearchPage.normalizedSelectedSearchNodeIds().length > 0
+        selectionCount: nodeSearchPage.normalizedSelectedSearchNodeIds().length
         onCutRequested: nodeSearchPage.cutSelectedSearchNodes()
         onDeleteRequested: bulkDeleteRemorse.execute(
                                qsTr("Deleting"),
@@ -669,28 +670,5 @@ Page {
                            )
         onCancelRequested: nodeSearchPage.exitSearchSelectionMode()
         onDismissed: nodeSearchPage.exitSearchSelectionMode()
-    }
-
-    Rectangle {
-        id: selectionCountBadge
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.topMargin: Theme.itemSizeLarge + Theme.paddingMedium
-        anchors.leftMargin: Theme.paddingMedium
-        width: selectionCountLabel.implicitWidth + Theme.paddingMedium * 2
-        height: selectionCountLabel.implicitHeight + Theme.paddingSmall * 2
-        radius: Theme.paddingSmall
-        color: Theme.rgba(Theme.overlayBackgroundColor, 0.72)
-        visible: nodeSearchPage.isSearchSelectionMode
-        z: 2
-
-        Label {
-            id: selectionCountLabel
-            anchors.centerIn: parent
-            text: qsTr("%1 selected").arg(
-                      nodeSearchPage.normalizedSelectedSearchNodeIds().length
-                  )
-            color: Theme.primaryColor
-        }
     }
 }
