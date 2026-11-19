@@ -247,13 +247,6 @@ Page {
                     "parentNodeId": nodePage.parentNodeId
                 })
             }
-
-            MenuItem {
-                text: qsTr("Selection Mode")
-                visible: appWindow.state === "VIEW"
-                onClicked: appWindow.state = "SELECT"
-            }
-
         }
 
         header: PageHeader {
