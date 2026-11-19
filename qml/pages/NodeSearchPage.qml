@@ -314,6 +314,18 @@ Page {
         runSearch(true)
     }
 
+    function handleSearchResultDelete(row) {
+        var result = appWindow.deleteNodes(row.nodeData.id)
+        if (result && result.success === true) {
+            scheduleSearch()
+        } else {
+            row.actionError = qsTr("Delete failed: %1").arg(
+                                  result && result.error
+                                  ? result.error : qsTr("Unknown error")
+                              )
+        }
+    }
+
     function openSearchResult(result) {
         if (!result || !result.node || result.node.id <= 0) {
             showSearchResultNavigationError()
@@ -378,11 +390,13 @@ Page {
         id: searchNodeRowComponent
 
         NodeRow {
+            id: searchNodeRow
             width: parent.width
             selectionMode: false
             cutPendingMode: false
             property var searchResult: null
             onOpenRequested: nodeSearchPage.openSearchResult(searchResult)
+            onDeleteRequested: nodeSearchPage.handleSearchResultDelete(searchNodeRow)
         }
     }
 
