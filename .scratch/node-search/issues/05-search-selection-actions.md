@@ -1,6 +1,6 @@
 # Add cross-parent selection and bulk actions to Search
 
-Status: ready-for-agent
+Status: implemented
 
 ## Goal
 

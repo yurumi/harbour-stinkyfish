@@ -162,11 +162,8 @@
         <source>Cancel</source>
         <translation type="unfinished"></translation>
     </message>
-</context>
-<context>
-    <name>NodePage</name>
     <message>
-        <source>Selection Mode</source>
+        <source>Delete</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -177,6 +174,9 @@
         <source>%1 cut</source>
         <translation type="unfinished"></translation>
     </message>
+</context>
+<context>
+    <name>NodePage</name>
     <message>
         <source>Settings</source>
         <translation type="unfinished"></translation>
@@ -365,6 +365,22 @@
     </message>
     <message>
         <source>Could not open this search result.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not return to the page that launched Search.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Deleting</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
