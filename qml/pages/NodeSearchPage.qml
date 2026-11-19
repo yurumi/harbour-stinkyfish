@@ -48,6 +48,10 @@ Page {
         id: groupedSearchResultsModel
     }
 
+    RemorseItem {
+        id: bulkDeleteRemorse
+    }
+
     function scheduleSearch() {
         if (isSearchSelectionMode) {
             return
@@ -344,6 +348,50 @@ Page {
         selectedSearchNodeIds = []
     }
 
+    function normalizedSelectedSearchNodeIds() {
+        var normalizedIds = []
+        for (var rowIndex = 0; rowIndex < searchResultRows.length; rowIndex++) {
+            var result = searchResultRows[rowIndex]
+            var nodeId = result.node.id
+            if (selectedSearchNodeIds.indexOf(nodeId) === -1) {
+                continue
+            }
+
+            var hasSelectedAncestor = false
+            var parentPath = result.parent_path || []
+            for (var parentIndex = 0; parentIndex < parentPath.length; parentIndex++) {
+                if (selectedSearchNodeIds.indexOf(parentPath[parentIndex].id) !== -1) {
+                    hasSelectedAncestor = true
+                    break
+                }
+            }
+            if (!hasSelectedAncestor) {
+                normalizedIds.push(nodeId)
+            }
+        }
+        return normalizedIds
+    }
+
+    function deleteSelectedSearchNodes() {
+        var nodeIds = normalizedSelectedSearchNodeIds()
+        if (nodeIds.length === 0) {
+            return
+        }
+
+        var result = appWindow.deleteNodes(nodeIds)
+        if (result && result.success === true) {
+            isSearchSelectionMode = false
+            selectedSearchNodeIds = []
+            scheduleSearch()
+        } else {
+            searchError = qsTr("Delete failed: %1").arg(
+                              result && result.error
+                              ? result.error : qsTr("Unknown error")
+                          )
+            searchCompleted = true
+        }
+    }
+
     function handleSearchResultDelete(row) {
         var result = appWindow.deleteNodes(row.nodeData.id)
         if (result && result.success === true) {
@@ -571,6 +619,21 @@ Page {
                 visible: nodeSearchPage.isSearchSelectionMode
                 text: qsTr("Cancel selection")
                 onClicked: nodeSearchPage.exitSearchSelectionMode()
+            }
+
+            Button {
+                id: bulkDeleteButton
+                width: parent.width
+                visible: nodeSearchPage.isSearchSelectionMode
+                enabled: nodeSearchPage.normalizedSelectedSearchNodeIds().length > 0
+                text: qsTr("Delete")
+                onClicked: bulkDeleteRemorse.execute(
+                               bulkDeleteButton,
+                               qsTr("Deleting"),
+                               function () {
+                                   nodeSearchPage.deleteSelectedSearchNodes()
+                               }
+                           )
             }
 
             Label {
