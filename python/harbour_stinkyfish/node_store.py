@@ -183,9 +183,14 @@ class NodeStore:
                     destination_parent_id,
                 )
 
-                source_parent_ids = {row['parentId'] for row in selected_nodes}
-                if len(source_parent_ids) == 1:
-                    source_parent_id = selected_nodes[0]['parentId']
+                normalized_root_id_set = set(normalized_root_ids)
+                normalized_source_parent_ids = {
+                    row['parentId']
+                    for row in selected_nodes
+                    if row['id'] in normalized_root_id_set
+                }
+                if len(normalized_source_parent_ids) == 1:
+                    source_parent_id = next(iter(normalized_source_parent_ids))
                     if source_parent_id == destination_parent_id:
                         self._append_selected_siblings(
                             connection,

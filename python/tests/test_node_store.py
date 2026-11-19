@@ -972,6 +972,28 @@ def test_transfer_nodes_to_parent_moves_roots_from_multiple_parents_in_submitted
     assert [node['position'] for node in store.children_of(second_source_id)] == [0]
 
 
+def test_transfer_nodes_to_parent_keeps_source_order_when_normalization_leaves_one_parent(
+    tmp_path,
+):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    source_parent_id = note_store.create(0, 'Source', '')
+    destination_id = note_store.create(0, 'Destination', '')
+    first_root_id = note_store.create(source_parent_id, 'First', '')
+    child_id = note_store.create(first_root_id, 'Covered child', '')
+    second_root_id = note_store.create(source_parent_id, 'Second', '')
+
+    store.transfer_nodes_to_parent([second_root_id, child_id, first_root_id], destination_id)
+
+    assert [node['id'] for node in store.children_of(destination_id)] == [
+        first_root_id,
+        second_root_id,
+    ]
+    assert store.children_of(source_parent_id) == []
+    assert store.node_by_id(child_id)['parent_id'] == first_root_id
+
+
 def test_transfer_nodes_to_parent_rolls_back_all_sources_when_cross_parent_move_fails(tmp_path):
     database_path = tmp_path / 'nodes.sqlite'
     store = NodeStore(database_path)
