@@ -46,10 +46,6 @@ DISTFILES += \
     qml/pages/NodeTypeFilterPage.qml \
     qml/components/CompletionIndicator.qml \
     qml/components/MoveActionsOverlay.qml \
-    qml/delegates/BaseNode.qml \
-    qml/delegates/NodeCalcDelegate.qml \
-    qml/delegates/NodeNoteDelegate.qml \
-    qml/delegates/NodeTodoDelegate.qml \
     qml/delegates/NodeRow.qml \
     qml/delegates/row-content/NodeDescription.qml \
     qml/delegates/row-content/NoteRowContent.qml \
