@@ -44,6 +44,7 @@ DISTFILES += \
     qml/pages/NodePage.qml \
     qml/pages/NodeSearchPage.qml \
     qml/pages/NodeTypeFilterPage.qml \
+    qml/components/CompletionIndicator.qml \
     qml/components/MoveActionsOverlay.qml \
     qml/delegates/BaseNode.qml \
     qml/delegates/NodeCalcDelegate.qml \
