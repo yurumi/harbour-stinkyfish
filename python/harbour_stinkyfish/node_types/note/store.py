@@ -1,4 +1,4 @@
-"""NOTE-specific persistence operations."""
+"""Persistence operations for NOTE node instances."""
 
 import sqlite3
 from pathlib import Path

@@ -105,7 +105,7 @@ Dialog {
                 width: parent.width
                 source: addNodeDialog.selectedTypeDefinition
                         && addNodeDialog.selectedTypeDefinition.formComponent.length > 0
-                        ? Qt.resolvedUrl('../delegates/node-forms/'
+                        ? Qt.resolvedUrl('../'
                                          + addNodeDialog.selectedTypeDefinition.formComponent)
                         : ''
                 height: item ? item.implicitHeight : 0

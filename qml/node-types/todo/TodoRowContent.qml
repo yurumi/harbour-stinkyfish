@@ -12,6 +12,9 @@ Column {
     property bool cutPendingMode: false
     property var manualProgress: null
     readonly property var payload: nodeData && nodeData.payload ? nodeData.payload : ({})
+    readonly property string descriptionText: (
+        nodeData && nodeData.description ? nodeData.description : ""
+    )
     readonly property bool isAutomatic: payload.progress_mode === 1
                                         || (nodeData && nodeData.mode === 1)
     readonly property real progress: {
@@ -153,7 +156,7 @@ Column {
             Item {
                 id: descriptionContainer
                 width: parent.width
-                visible: description.text.length > 0
+                visible: content.descriptionText.length > 0
                 height: visible ? description.implicitHeight + Theme.pixelRatio * 2 : 0
 
                 Rectangle {
@@ -176,7 +179,7 @@ Column {
                     anchors.top: parent.top
                     anchors.topMargin: Theme.pixelRatio * 2
                     width: parent.width
-                    text: content.nodeData && content.nodeData.description ? content.nodeData.description : ""
+                    text: content.descriptionText
                     font.pixelSize: Theme.fontSizeSmall
                     clip: true
                     wrapMode: Text.Wrap

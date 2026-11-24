@@ -3,9 +3,10 @@ import sqlite3
 import pytest
 
 from harbour_stinkyfish.node_store import NodeStore
-from harbour_stinkyfish.note_store import NoteStore
-from harbour_stinkyfish.calc_store import CalcStore
-from harbour_stinkyfish.todo_store import TodoStore
+from harbour_stinkyfish.node_types.check.store import CheckStore
+from harbour_stinkyfish.node_types.calc.store import CalcStore
+from harbour_stinkyfish.node_types.note.store import NoteStore
+from harbour_stinkyfish.node_types.todo.store import TodoStore
 
 
 def test_children_of_returns_all_child_types_in_position_order(tmp_path):
@@ -647,9 +648,17 @@ def test_delete_nodes_removes_mixed_type_descendants_and_typed_data(tmp_path):
     store = NodeStore(database_path)
     note_store = NoteStore(database_path)
     todo_store = TodoStore(database_path)
+    check_store = CheckStore(database_path)
     root_id = note_store.create(0, 'Delete mixed tree', '')
     todo_id = todo_store.create(root_id, 'TODO child', '', status=40, mode=1)
     nested_note_id = note_store.create(todo_id, 'Nested NOTE', '')
+    check_id = check_store.create(
+        root_id,
+        'CHECK child',
+        '',
+        auto_delete=False,
+        move_to_end=False,
+    )
     with sqlite3.connect(database_path) as connection:
         calc_cursor = connection.execute(
             'INSERT INTO NodeMetaData '
@@ -675,12 +684,37 @@ def test_delete_nodes_removes_mixed_type_descendants_and_typed_data(tmp_path):
     assert store.node_by_id(root_id) is None
     assert store.node_by_id(todo_id) is None
     assert store.node_by_id(nested_note_id) is None
+    assert store.node_by_id(check_id) is None
     assert store.node_by_id(calc_id) is None
     assert store.node_by_id(unknown_id) is None
     with sqlite3.connect(database_path) as connection:
         assert connection.execute('SELECT refId FROM NodeDataNote').fetchall() == []
         assert connection.execute('SELECT refId FROM NodeDataTodo').fetchall() == []
         assert connection.execute('SELECT refId FROM NodeDataCalc').fetchall() == []
+        assert connection.execute('SELECT refId FROM NodeDataCheck').fetchall() == []
+
+
+def test_check_completion_moves_to_end_once_and_keeps_order_when_unchecked(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    check_store = CheckStore(database_path)
+    first_id = NoteStore(database_path).create(0, 'First', '')
+    check_id = check_store.create(
+        0,
+        'Complete me',
+        '',
+        auto_delete=False,
+        move_to_end=True,
+    )
+    last_id = NoteStore(database_path).create(0, 'Last', '')
+
+    check_store.set_checked(check_id, True)
+    checked_order = [node['id'] for node in store.children_of(0)]
+    check_store.set_checked(check_id, False)
+    unchecked_order = [node['id'] for node in store.children_of(0)]
+
+    assert checked_order == [first_id, last_id, check_id]
+    assert unchecked_order == checked_order
 
 
 def test_delete_nodes_removes_normalized_subtrees_from_multiple_parents(tmp_path):
@@ -1265,6 +1299,13 @@ def test_existing_database_keeps_note_and_todo_data(tmp_path):
         connection.execute('INSERT INTO NodeDataTodo (refId, status) VALUES (12, 3)')
 
     store = NodeStore(database_path)
+    check_id = CheckStore(database_path).create(
+        7,
+        'New CHECK',
+        'Added after upgrade',
+        auto_delete=False,
+        move_to_end=True,
+    )
     children = store.children_of(7)
     with sqlite3.connect(database_path) as connection:
         note_data = connection.execute('SELECT refId FROM NodeDataNote').fetchall()
@@ -1273,6 +1314,12 @@ def test_existing_database_keeps_note_and_todo_data(tmp_path):
     assert [(node['id'], node['type'], node['title']) for node in children] == [
         (11, 'NOTE', 'Existing note'),
         (12, 'TODO', 'Existing todo'),
+        (check_id, 'CHECK', 'New CHECK'),
     ]
+    assert children[2]['payload'] == {
+        'is_checked': False,
+        'auto_delete': False,
+        'move_to_end': True,
+    }
     assert note_data == [(11,)]
     assert todo_data == [(12, 3)]

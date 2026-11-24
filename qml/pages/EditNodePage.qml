@@ -86,7 +86,7 @@ Dialog {
                 id: nodeFormLoader
                 width: parent.width
                 source: editNodeDialog.typeDefinition
-                        ? Qt.resolvedUrl('../delegates/node-forms/'
+                        ? Qt.resolvedUrl('../'
                                          + editNodeDialog.typeDefinition.formComponent)
                         : ''
                 height: item ? item.implicitHeight : 0

@@ -4,20 +4,27 @@ var nodeTypeDefinitions = [
     {
         "type": "NOTE",
         "label": "NOTE",
-        "formComponent": "NoteForm.qml",
-        "rowContentComponent": "NoteRowContent.qml"
+        "formComponent": "node-types/note/NoteForm.qml",
+        "rowContentComponent": "node-types/note/NoteRowContent.qml"
     },
     {
         "type": "TODO",
         "label": "TODO",
-        "formComponent": "TodoForm.qml",
-        "rowContentComponent": "TodoRowContent.qml"
+        "formComponent": "node-types/todo/TodoForm.qml",
+        "rowContentComponent": "node-types/todo/TodoRowContent.qml"
     },
     {
         "type": "CALC",
         "label": "CALC",
-        "formComponent": "CalcForm.qml",
-        "rowContentComponent": "CalcRowContent.qml"
+        "formComponent": "node-types/calc/CalcForm.qml",
+        "rowContentComponent": "node-types/calc/CalcRowContent.qml"
+    },
+    {
+        "type": "CHECK",
+        "label": "CHECK",
+        "formComponent": "node-types/check/CheckForm.qml",
+        "rowContentComponent": "node-types/check/CheckRowContent.qml",
+        "settingsComponent": "node-types/check/CheckSettings.qml"
     }
 ]
 
@@ -34,5 +41,15 @@ function rowContentComponentForType(nodeType) {
     var definition = definitionForType(nodeType)
     return definition && definition.rowContentComponent
             ? definition.rowContentComponent
-            : "UnknownRowContent.qml"
+            : "delegates/row-content/UnknownRowContent.qml"
+}
+
+function nodeTypeSettingsDefinitions() {
+    var definitions = []
+    for (var i = 0; i < nodeTypeDefinitions.length; ++i) {
+        if (nodeTypeDefinitions[i].settingsComponent) {
+            definitions.push(nodeTypeDefinitions[i])
+        }
+    }
+    return definitions
 }

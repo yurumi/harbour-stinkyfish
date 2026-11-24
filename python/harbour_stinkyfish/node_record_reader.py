@@ -4,8 +4,18 @@ import sqlite3
 from dataclasses import asdict, dataclass
 from typing import Any, Callable, Dict, List, Tuple
 
-from harbour_stinkyfish.calc_store import enrich_calc_payload
-from harbour_stinkyfish.todo_store import enrich_todo_payload
+from harbour_stinkyfish.node_types.calc.store import (
+    CALC_NODE_TYPE,
+    enrich_calc_payload,
+)
+from harbour_stinkyfish.node_types.check.store import (
+    CHECK_NODE_TYPE,
+    enrich_check_payload,
+)
+from harbour_stinkyfish.node_types.todo.store import (
+    TODO_NODE_TYPE,
+    enrich_todo_payload,
+)
 
 
 PayloadEnricher = Callable[[sqlite3.Connection, sqlite3.Row, Dict[str, Any]], None]
@@ -38,11 +48,17 @@ class NodeRecord:
 
 
 _NODE_PAYLOAD_SPECS: Dict[str, NodePayloadSpec] = {
-    'TODO': NodePayloadSpec(
+    TODO_NODE_TYPE: NodePayloadSpec(
         'NodeDataTodo', 'todo', ('status',), enrich_todo_payload
     ),
-    'CALC': NodePayloadSpec(
+    CALC_NODE_TYPE: NodePayloadSpec(
         'NodeDataCalc', 'calc', ('operator', 'value'), enrich_calc_payload
+    ),
+    CHECK_NODE_TYPE: NodePayloadSpec(
+        'NodeDataCheck',
+        'check_data',
+        ('is_checked', 'auto_delete', 'move_to_end'),
+        enrich_check_payload,
     ),
 }
 

@@ -282,9 +282,10 @@ Page {
                 } else {
                     actionError = qsTr("Delete failed: %1").arg(
                                 result && result.error ? result.error : qsTr("Unknown error")
-                            )
+                    )
                 }
             }
+            onRefreshRequested: nodePage.refreshView()
         }
 
         ViewPlaceholder {

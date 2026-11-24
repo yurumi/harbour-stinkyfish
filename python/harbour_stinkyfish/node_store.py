@@ -60,8 +60,7 @@ def _calculate_siblings_order(
 class NodeStore:
     def __init__(self, database_path: str | Path) -> None:
         self.database_path = Path(database_path)
-        if not self.database_path.is_file():
-            initialize_database(self.database_path)
+        initialize_database(self.database_path)
         self._search = NodeSearch(self.database_path)
 
     def children_of(self, parent_id: int) -> List[Dict[str, Any]]:

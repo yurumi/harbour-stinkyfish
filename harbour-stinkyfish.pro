@@ -13,7 +13,6 @@
 TARGET = harbour-stinkyfish
 
 CONFIG += sailfishapp
-
 SOURCES += src/harbour-stinkyfish.cpp
 
 OTHER_FILES += qml/harbour-stinkyfish.qml \
@@ -48,13 +47,16 @@ DISTFILES += \
     qml/components/MoveActionsOverlay.qml \
     qml/delegates/NodeRow.qml \
     qml/delegates/row-content/NodeDescription.qml \
-    qml/delegates/row-content/NoteRowContent.qml \
-    qml/delegates/row-content/TodoRowContent.qml \
-    qml/delegates/row-content/CalcRowContent.qml \
     qml/delegates/row-content/UnknownRowContent.qml \
-    qml/delegates/node-forms/NoteForm.qml \
-    qml/delegates/node-forms/TodoForm.qml \
-    qml/delegates/node-forms/CalcForm.qml \
+    qml/node-types/note/NoteForm.qml \
+    qml/node-types/note/NoteRowContent.qml \
+    qml/node-types/todo/TodoForm.qml \
+    qml/node-types/todo/TodoRowContent.qml \
+    qml/node-types/calc/CalcForm.qml \
+    qml/node-types/calc/CalcRowContent.qml \
+    qml/node-types/check/CheckForm.qml \
+    qml/node-types/check/CheckRowContent.qml \
+    qml/node-types/check/CheckSettings.qml \
     qml/pages/AddNodePage.qml \
     qml/pages/EditNodePage.qml \
     qml/pages/SettingsPage.qml \

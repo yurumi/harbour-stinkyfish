@@ -4,23 +4,29 @@ from pathlib import Path
 import sqlite3
 from typing import Any, Callable, Dict, List
 
-from harbour_stinkyfish.calc_store import CalcStore
 from harbour_stinkyfish.database import default_database_path, open_database
-from harbour_stinkyfish.note_store import NoteStore
 from harbour_stinkyfish.node_search import (
     NodeSearchCriteria,
     NodeSearchDateOperator,
     NodeSearchScope,
 )
 from harbour_stinkyfish.node_store import NodeStore
-from harbour_stinkyfish.todo_store import TodoStore
+from harbour_stinkyfish.node_types.registry import (
+    create_node_type_stores,
+    read_type_settings,
+    write_type_settings,
+)
+from harbour_stinkyfish.settings_store import SettingsStore
 
 
 DATABASE_PATH: Path = default_database_path()
 node_store: NodeStore = NodeStore(DATABASE_PATH)
-note_store: NoteStore = NoteStore(DATABASE_PATH)
-todo_store: TodoStore = TodoStore(DATABASE_PATH)
-calc_store: CalcStore = CalcStore(DATABASE_PATH)
+node_type_stores = create_node_type_stores(DATABASE_PATH)
+note_store = node_type_stores['NOTE']
+todo_store = node_type_stores['TODO']
+calc_store = node_type_stores['CALC']
+check_store = node_type_stores['CHECK']
+settings_store: SettingsStore = SettingsStore()
 
 
 def _normalize_qml_integer(value: Any) -> Any:
@@ -74,6 +80,13 @@ def _call_with_qml_result(
     return {'success': True}
 
 
+def _call_with_qml_settings_result(operation: Callable[[], Dict[str, Any]]) -> Dict[str, Any]:
+    try:
+        return operation()
+    except Exception as error:
+        return {'success': False, 'error': str(error)}
+
+
 def children_of(parent_id: int) -> List[Dict[str, Any]]:
     """Return direct child nodes for QML."""
     return node_store.children_of(parent_id)
@@ -123,6 +136,23 @@ def transfer_nodes_to_parent(
             [_normalize_qml_integer(node_id) for node_id in node_ids],
             _normalize_qml_integer(destination_parent_id),
         ),
+    )
+
+
+def read_node_type_settings(node_type: str) -> Dict[str, Any]:
+    """Read type-owned settings and defaults for QML."""
+    return _call_with_qml_settings_result(
+        lambda: read_type_settings(node_type, settings_store)
+    )
+
+
+def write_node_type_settings(
+    node_type: str,
+    values: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Persist a type-owned settings update from QML."""
+    return _call_with_qml_result(
+        lambda: write_type_settings(node_type, values, settings_store)
     )
 
 
@@ -181,6 +211,48 @@ def create_calc(
     )
 
 
+def create_check(
+    parent_id: int,
+    title: str,
+    description: str,
+    auto_delete: bool | None = None,
+    move_to_end: bool | None = None,
+) -> Dict[str, Any]:
+    """Create a CHECK node and return its ID to QML."""
+    resolved_auto_delete, resolved_move_to_end = _check_creation_options(
+        auto_delete,
+        move_to_end,
+    )
+    return _call_with_qml_result(
+        lambda: check_store.create(
+            parent_id,
+            title,
+            description,
+            resolved_auto_delete,
+            resolved_move_to_end,
+        ),
+        result_key='node_id',
+    )
+
+
+def _check_creation_options(
+    auto_delete: bool | None,
+    move_to_end: bool | None,
+) -> tuple[bool, bool]:
+    defaults = read_node_type_settings('CHECK').get('settings', {})
+    resolved_auto_delete = (
+        defaults.get('auto_delete_default', True)
+        if auto_delete is None
+        else auto_delete
+    )
+    resolved_move_to_end = (
+        defaults.get('move_to_end_default', True)
+        if move_to_end is None
+        else move_to_end
+    )
+    return resolved_auto_delete, resolved_move_to_end
+
+
 def update_note(
     node_id: int,
     title: str,
@@ -209,6 +281,32 @@ def update_todo(
             _normalize_qml_integer(status) if status is not None else None,
             _normalize_qml_integer(mode) if mode is not None else None,
         )
+    )
+
+
+def update_check(
+    node_id: int,
+    title: str,
+    description: str,
+    auto_delete: bool,
+    move_to_end: bool,
+) -> Dict[str, Any]:
+    """Update a CHECK node's metadata and completion options."""
+    return _call_with_qml_result(
+        lambda: check_store.update(
+            node_id,
+            title,
+            description,
+            auto_delete,
+            move_to_end,
+        )
+    )
+
+
+def set_check_state(node_id: int, is_checked: bool) -> Dict[str, Any]:
+    """Set a CHECK node's checked state from QML."""
+    return _call_with_qml_result(
+        lambda: check_store.set_checked(node_id, is_checked)
     )
 
 

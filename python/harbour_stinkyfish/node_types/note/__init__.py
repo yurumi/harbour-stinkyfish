@@ -1,0 +1,1 @@
+"""NOTE node-type implementation."""

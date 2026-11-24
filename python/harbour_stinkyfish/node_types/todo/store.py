@@ -1,4 +1,4 @@
-"""TODO-specific persistence and validation operations."""
+"""Persistence and validation operations for TODO node instances."""
 
 import sqlite3
 from pathlib import Path
@@ -7,6 +7,7 @@ from typing import Any, Dict, List
 from harbour_stinkyfish.node_writer import NodeMetadata, NodeWriter
 
 
+TODO_NODE_TYPE = 'TODO'
 MANUAL_PROGRESS_MODE: int = 0
 COMPUTED_PROGRESS_MODE: int = 1
 

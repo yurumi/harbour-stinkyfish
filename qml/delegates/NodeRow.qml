@@ -19,6 +19,7 @@ ListItem {
     signal selectionToggleRequested()
     signal selectionModeRequested()
     signal deleteRequested()
+    signal refreshRequested()
 
     contentHeight: rowContent.height + Theme.paddingMedium * 2
     opacity: row.isStagedForCut ? 0.45 : 1.0
@@ -104,7 +105,7 @@ ListItem {
         width: row.width - Theme.paddingLarge * 2
         height: item ? item.implicitHeight : 0
         source: Qt.resolvedUrl(
-                    "row-content/"
+                    "../"
                     + NodeTypeRegistry.rowContentComponentForType(
                         row.nodeData ? row.nodeData.type : ""
                     )
@@ -116,5 +117,12 @@ ListItem {
             item.selectionMode = row.selectionMode
             item.cutPendingMode = row.cutPendingMode
         }
+    }
+
+    Connections {
+        target: rowContent.item
+        ignoreUnknownSignals: true
+        onDeleteRequested: row.deleteRequested()
+        onRefreshRequested: row.refreshRequested()
     }
 }

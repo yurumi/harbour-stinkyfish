@@ -1,4 +1,4 @@
-"""CALC-specific persistence and operator validation operations."""
+"""Persistence and operator validation for CALC node instances."""
 
 from decimal import Decimal, DecimalException, ROUND_HALF_EVEN, localcontext
 import sqlite3
@@ -8,6 +8,7 @@ from typing import Any, Dict, List
 from harbour_stinkyfish.node_writer import NodeMetadata, NodeWriter
 
 
+CALC_NODE_TYPE = 'CALC'
 CALC_OPERATORS = ('+', '-', '*', '/')
 CALC_VALUE_MODE = 0
 CALC_EVALUATED_MODE = 1

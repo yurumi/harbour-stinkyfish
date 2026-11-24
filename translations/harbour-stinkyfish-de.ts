@@ -91,6 +91,71 @@
     </message>
 </context>
 <context>
+    <name>CheckForm</name>
+    <message>
+        <source>Delete when checked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete this CHECK and its children after the undo period.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to end when checked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move this CHECK to the end of its sibling list when checked.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Settings unavailable</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CheckRowContent</name>
+    <message>
+        <source>Deleting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>CHECK update failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown error</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CheckSettings</name>
+    <message>
+        <source>Could not load CHECK settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save CHECK settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>CHECK</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete CHECKs when checked by default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New CHECKs use this default; existing CHECKs keep their own setting.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move completed CHECKs to the end by default</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CoverPage</name>
     <message>
         <source>My Cover</source>
@@ -429,7 +494,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Save Settings</source>
+        <source>Done</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Settings</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -73,6 +73,13 @@ ApplicationWindow
         return _callPythonSync('create_calc', [parentId, title, description, operator, value, mode])
     }
 
+    function createCheck(parentId, title, description, autoDelete, moveToEnd) {
+        return _callPythonSync(
+            'create_check',
+            [parentId, title, description, autoDelete, moveToEnd]
+        )
+    }
+
     function updateNote(nodeId, title, description, priority) {
         return _callPythonSync('update_note', [nodeId, title, description, priority])
     }
@@ -83,6 +90,25 @@ ApplicationWindow
 
     function updateCalc(nodeId, title, description, operator, value, mode) {
         return _callPythonSync('update_calc', [nodeId, title, description, operator, value, mode])
+    }
+
+    function updateCheck(nodeId, title, description, autoDelete, moveToEnd) {
+        return _callPythonSync(
+            'update_check',
+            [nodeId, title, description, autoDelete, moveToEnd]
+        )
+    }
+
+    function setCheckState(nodeId, isChecked) {
+        return _callPythonSync('set_check_state', [nodeId, isChecked])
+    }
+
+    function readNodeTypeSettings(nodeType) {
+        return _callPythonSync('read_node_type_settings', [nodeType])
+    }
+
+    function writeNodeTypeSettings(nodeType, values) {
+        return _callPythonSync('write_node_type_settings', [nodeType, values])
     }
 
     function deleteNodes(nodeIds) {

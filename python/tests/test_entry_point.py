@@ -7,6 +7,7 @@ import pytest
 @pytest.fixture
 def entry_point(tmp_path, monkeypatch):
     monkeypatch.setenv('XDG_DATA_HOME', str(tmp_path))
+    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
     sys.modules.pop('harbour_stinkyfish.entry_point', None)
     return importlib.import_module('harbour_stinkyfish.entry_point')
 
@@ -141,6 +142,88 @@ def test_todo_create_result_is_returned_to_qml(entry_point):
     todo = entry_point.children_of(0)[0]
     assert todo['payload'] == {'status': 35, 'progress_mode': 1, 'progress': 0}
     assert todo['mode'] == 1
+
+
+def test_check_create_and_update_results_are_returned_to_qml(entry_point):
+    create_result = entry_point.create_check(
+        0,
+        'Buy milk',
+        'Oat milk',
+        auto_delete=False,
+        move_to_end=True,
+    )
+
+    update_result = entry_point.update_check(
+        create_result['node_id'],
+        'Buy oat milk',
+        '',
+        auto_delete=True,
+        move_to_end=False,
+    )
+
+    assert create_result == {'success': True, 'node_id': 1}
+    assert update_result == {'success': True}
+    check = entry_point.node_by_id(create_result['node_id'])
+    assert check['type'] == 'CHECK'
+    assert check['title'] == 'Buy oat milk'
+    assert check['description'] == ''
+    assert check['payload'] == {
+        'is_checked': False,
+        'auto_delete': True,
+        'move_to_end': False,
+    }
+
+
+def test_check_checked_state_is_set_through_qml_entry_point(entry_point):
+    create_result = entry_point.create_check(0, 'Buy milk', '')
+    check_id = create_result['node_id']
+    assert entry_point.node_by_id(check_id)['payload'] == {
+        'is_checked': False,
+        'auto_delete': True,
+        'move_to_end': True,
+    }
+
+    checked_result = entry_point.set_check_state(check_id, True)
+    checked_node = entry_point.node_by_id(check_id)
+    unchecked_result = entry_point.set_check_state(check_id, False)
+
+    assert checked_result == {'success': True}
+    assert checked_node['payload']['is_checked'] is True
+    assert unchecked_result == {'success': True}
+    check = entry_point.node_by_id(check_id)
+    assert check['payload']['is_checked'] is False
+
+
+def test_node_type_settings_use_persistent_check_defaults(entry_point):
+    defaults = entry_point.read_node_type_settings('CHECK')
+    write_result = entry_point.write_node_type_settings('CHECK', {
+        'auto_delete_default': False,
+        'move_to_end_default': True,
+    })
+    create_result = entry_point.create_check(0, 'Use saved defaults', '')
+
+    assert defaults == {
+        'success': True,
+        'settings': {
+            'auto_delete_default': True,
+            'move_to_end_default': True,
+        },
+        'warning': '',
+    }
+    assert write_result == {'success': True}
+    assert entry_point.node_by_id(create_result['node_id'])['payload'] == {
+        'is_checked': False,
+        'auto_delete': False,
+        'move_to_end': True,
+    }
+
+
+def test_unregistered_or_unconfigured_node_type_settings_fail(entry_point):
+    assert entry_point.read_node_type_settings('FUTURE_TYPE')['success'] is False
+    assert entry_point.read_node_type_settings('NOTE')['success'] is False
+    assert entry_point.write_node_type_settings(
+        'CHECK', {'auto_delete_default': 'yes'}
+    )['success'] is False
 
 
 @pytest.mark.parametrize(('status', 'mode'), [(35.0, 1.0), (0.0, 0.0), (100.0, 1.0)])

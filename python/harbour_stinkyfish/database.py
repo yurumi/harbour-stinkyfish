@@ -10,6 +10,7 @@ TYPED_DATA_TABLES: Tuple[str, ...] = (
     'NodeDataNote',
     'NodeDataTodo',
     'NodeDataCalc',
+    'NodeDataCheck',
 )
 
 
@@ -59,6 +60,14 @@ def initialize_database(database_path: Path) -> None:
                 'refId INTEGER NOT NULL, '
                 'operator TEXT, '
                 'value TEXT, '
+                'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
+            )
+            connection.execute(
+                'CREATE TABLE IF NOT EXISTS NodeDataCheck ('
+                'refId INTEGER NOT NULL, '
+                'is_checked INTEGER NOT NULL DEFAULT 0, '
+                'auto_delete INTEGER NOT NULL, '
+                'move_to_end INTEGER NOT NULL, '
                 'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
             )
     finally:
