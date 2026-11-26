@@ -211,13 +211,20 @@ def test_check_create_returns_validation_error_for_invalid_action(entry_point):
     }
 
 
-def test_delete_completion_action_takes_precedence_over_move_to_end(entry_point):
+def test_delete_action_rejects_checked_state_without_reordering(entry_point):
     first_id = entry_point.create_note(0, 'First', '')['node_id']
-    create_result = entry_point.create_check(0, 'Delete me', '')
+    create_result = entry_point.create_check(
+        0,
+        'Delete me',
+        '',
+        completion_action='delete',
+    )
     check_id = create_result['node_id']
     last_id = entry_point.create_note(0, 'Last', '')['node_id']
     before = [node['id'] for node in entry_point.children_of(0)]
-    assert entry_point.node_by_id(check_id)['payload']['completion_action'] == 'delete'
+    assert entry_point.node_by_id(check_id)['payload']['completion_action'] == (
+        'delete'
+    )
 
     result = entry_point.set_check_state(check_id, True)
 
@@ -231,6 +238,39 @@ def test_delete_completion_action_takes_precedence_over_move_to_end(entry_point)
         'is_checked': False,
         'completion_action': 'delete',
     }
+
+
+def test_delete_action_removes_check_subtree_without_reordering_siblings(entry_point):
+    first_id = entry_point.create_note(0, 'First', '')['node_id']
+    check_id = entry_point.create_check(
+        0,
+        'Delete subtree',
+        '',
+        completion_action='delete',
+    )['node_id']
+    child_id = entry_point.create_note(check_id, 'Child note', '')['node_id']
+    grandchild_id = entry_point.create_todo(child_id, 'Nested TODO', '')['node_id']
+    last_id = entry_point.create_note(0, 'Last', '')['node_id']
+
+    assert [node['id'] for node in entry_point.children_of(0)] == [
+        first_id,
+        check_id,
+        last_id,
+    ]
+    assert entry_point.node_by_id(check_id)['payload']['completion_action'] == (
+        'delete'
+    )
+
+    result = entry_point.delete_nodes(check_id)
+
+    assert result == {'success': True}
+    assert entry_point.node_by_id(check_id) is None
+    assert entry_point.node_by_id(child_id) is None
+    assert entry_point.node_by_id(grandchild_id) is None
+    assert [node['id'] for node in entry_point.children_of(0)] == [
+        first_id,
+        last_id,
+    ]
 
 
 def test_node_type_settings_use_persistent_check_defaults(entry_point):

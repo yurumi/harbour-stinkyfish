@@ -1,23 +1,32 @@
 # Verify CHECK delete completion flow
 
-Status: ready-for-agent
+Status: implemented
 
 ## Goal
 
-Strengthen coverage for the delete completion action beyond the backend guard:
-verify that completing a CHECK through the delete interaction removes the
-CHECK and its subtree, preserving the prior behavior where delete took
-precedence over move-to-end.
+Strengthen coverage for the CHECK delete interaction beyond the backend guard:
+verify that its delete operation removes the CHECK and its subtree while
+preserving the order of the remaining siblings.
 
 ## Acceptance criteria
 
-- Rename or replace the regression test so it describes the exclusive
-  completion-action contract rather than the old two-boolean state.
-- Add an integration-level test for the delete path that verifies the CHECK
-  subtree is deleted and that the path cannot also move the CHECK to the end.
+- Rename the backend guard test to describe that the `delete` action cannot
+  transition to the checked state; do not describe the obsolete two-boolean
+  precedence model.
+- Add an integration-level test for the public delete operation used by the
+  delete interaction. Verify that it removes the CHECK and its descendants and
+  leaves the remaining siblings in their existing order.
 - Prefer a QML interaction test if the project has a usable harness; otherwise
-  document the harness limitation and test the closest public backend operation
-  without asserting private implementation details.
+  document the harness limitation and test the public `delete_nodes` bridge
+  operation without asserting private implementation details.
 - Keep the existing backend guard test against callers bypassing the UI.
 
 ## Comments
+
+- Refreshed the ticket around the single `completion_action` value rather than
+  the former two-boolean precedence model. No QML test files are present, and
+  the available `qmltestrunner` wrapper points to a missing Qt binary; use the
+  public `delete_nodes` bridge operation for integration coverage.
+- Renamed the backend guard regression and added a bridge-level subtree-delete
+  test that verifies sibling order is preserved. Validation: 146 Python tests
+  passed; `git diff --check` passed.
