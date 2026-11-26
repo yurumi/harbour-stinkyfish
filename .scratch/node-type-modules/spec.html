@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"
+	"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml">
+
+<head>
+<title>spec.html</title>
+<meta http-equiv="Content-Type" content="application/xhtml+xml;charset=utf-8"/>
+<link rel="stylesheet" type="text/css" media="all" href="https://cdn.jsdelivr.net/npm/github-markdown-css/github-markdown.min.css"  />
+<link rel="stylesheet" type="text/css" media="all" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release/build/styles/github.min.css"  /><meta name='viewport' content='width=device-width, initial-scale=1, shrink-to-fit=no'><style> body { box-sizing: border-box; max-width: 740px; width: 100%; margin: 40px auto; padding: 0 10px; } </style><script id='MathJax-script' async src='https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js'></script><script src='https://cdn.jsdelivr.net/gh/highlightjs/cdn-release/build/highlight.min.js'></script><script>document.addEventListener('DOMContentLoaded', () => { document.body.classList.add('markdown-body'); document.querySelectorAll('pre[lang] > code').forEach((code) => { code.classList.add(code.parentElement.lang); }); document.querySelectorAll('pre > code').forEach((code) => { hljs.highlightBlock(code); }); });</script>
+</head>
+
+<body>
+
+<h1 id="node-type-modules-and-settings-contributions">Node-type modules
+and settings contributions</h1>
+<p>Status: implemented</p>
+<h2 id="goal">Goal</h2>
+<p>Define a source-added, statically registered structure for node types
+that keeps type-specific row rendering, forms, persistence, payload
+hydration, and optional type-level settings understandable as one
+vertical slice. A shared host should compose type settings without
+containing type-specific behavior.</p>
+<p>All four node types use the same package layout. Type-owned forms,
+row content, and Python stores live under per-type directories; shared
+hierarchy, schema, record composition, settings persistence, and
+unknown-type behavior remain in shared modules.</p>
+<h2 id="current-shape">Current shape</h2>
+<p>Type implementations are colocated while shared integration points
+remain explicit:</p>
+<pre class="text"><code>qml/
+  js/NodeTypeRegistry.js
+  pages/SettingsPage.qml
+  node-types/{check,note,todo,calc}/
+  delegates/
+    NodeRow.qml
+    row-content/{NodeDescription,Unknown}RowContent.qml
+python/harbour_stinkyfish/
+  database.py
+  entry_point.py
+  node_record_reader.py
+  node_types/
+    registry.py
+    {check,note,todo,calc}/store.py</code></pre>
+<p><code>NodeTypeRegistry.js</code> maps types to QML forms and row
+content, with optional settings contributions. Python’s
+<code>node_types.registry</code> statically registers type IDs and store
+constructors; CHECK also contributes settings validation and defaults.
+<code>SettingsPage.qml</code> is a generic settings-contribution
+host.</p>
+<h2 id="agreed-design-decisions">Agreed design decisions</h2>
+<ul>
+<li><strong>Source-added types only.</strong> A developer adds a type in
+the source tree and registers it explicitly. Do not add runtime plugin
+discovery or user-installed node types.</li>
+<li><strong>A node type owns its behavior and preferences.</strong> A
+type defines its row content, form, persistence/read behavior, and, when
+needed, an optional type-level settings contribution.</li>
+<li><strong>Settings are optional.</strong> Types without global
+preferences do not create an empty section in Settings.</li>
+<li><strong>Settings UI is composed by a shared host.</strong>
+<code>SettingsPage.qml</code> enumerates registered contributions and
+renders them. It contains no branches such as
+<code>if (type === 'CHECK')</code>.</li>
+<li><strong>Use one shared, namespaced preference store.</strong> A type
+owns its preference names, defaults, and meaning; shared app-level
+persistence owns storage. Type preferences are not node records and do
+not belong in <code>NodeMetaData</code> or a typed node-data table.</li>
+<li><strong>Separate type preferences from per-node settings.</strong>
+For CHECK, <code>auto_delete</code> and <code>move_to_end</code> are
+saved on each CHECK and edited in its form. Global defaults seed newly
+created CHECKs only. Changing a global default must not silently modify
+existing CHECKs.</li>
+<li><strong>Keep the shared node-row shell.</strong> The type-specific
+row-content module plugs into the existing shared <code>NodeRow</code>;
+the type module does not own navigation, selection, or common row
+actions.</li>
+<li><strong>Register both runtimes explicitly.</strong> A QML descriptor
+alone cannot register Python persistence. Until there is a genuinely
+shared manifest, each new type must be registered at the QML and Python
+integration points.</li>
+</ul>
+<h2 id="implemented-layout">Implemented layout</h2>
+<pre class="text"><code>qml/
+  js/NodeTypeRegistry.js             # static QML type catalog
+  pages/SettingsPage.qml             # generic contribution host
+  delegates/
+    NodeRow.qml                      # shared row shell
+    row-content/
+      NodeDescription.qml            # shared description label
+      UnknownRowContent.qml          # unknown-type fallback
+  node-types/check/
+    CheckForm.qml                    # per-node auto-delete/move-to-end values
+    CheckRowContent.qml
+    CheckSettings.qml                # CHECK-wide defaults
+  node-types/note/
+    NoteForm.qml
+    NoteRowContent.qml
+  node-types/todo/
+    TodoForm.qml
+    TodoRowContent.qml
+  node-types/calc/
+    CalcForm.qml
+    CalcRowContent.qml
+
+python/harbour_stinkyfish/
+  settings_store.py                  # shared namespaced JSON preferences
+  node_types/
+    registry.py                      # static Python registry
+    check/
+      settings.py                    # defaults and validation
+      store.py                       # CHECK instance persistence
+    note/
+      store.py
+    todo/
+      store.py
+    calc/
+      store.py
+  database.py                        # typed table schema registration
+  node_record_reader.py              # typed payload registration
+  entry_point.py                     # public operation registration</code></pre>
+<p>Illustrative preference namespaces (names are not a required storage
+API):</p>
+<pre class="text"><code>node_types.CHECK.auto_delete_default
+node_types.CHECK.move_to_end_default</code></pre>
+<p>Global preferences are stored as JSON under
+<code>$XDG_CONFIG_HOME/harbour-stinkyfish</code> (or
+<code>~/.config/harbour-stinkyfish</code> when unset). The Python store
+directly overwrites the JSON file, preserves unknown namespaces and keys
+on valid files, and only accepts read/write access through registered
+type IDs. Malformed files and invalid known values fall back to defaults
+with warnings. Do not extend the legacy <code>Database.js</code>
+LocalStorage path for app preferences.</p>
+<h2 id="ownership-boundaries">Ownership boundaries</h2>
+<p>Each type directory owns its form, row renderer, and store. CHECK
+additionally owns its global-settings UI and settings
+validation/defaults. Shared behavior stays outside the type
+directories:</p>
+<pre class="text"><code>qml/delegates/NodeRow.qml
+  resolves row content through qml/js/NodeTypeRegistry.js
+qml/pages/AddNodePage.qml, EditNodePage.qml
+  resolve type-owned forms through qml/js/NodeTypeRegistry.js
+python/harbour_stinkyfish/node_types/registry.py
+  registers each type ID and store constructor
+python/harbour_stinkyfish/node_record_reader.py
+  registers typed payload hydration
+python/harbour_stinkyfish/{node_store,node_writer,database}.py
+  shared hierarchy, transactions, and schema initialization
+python/harbour_stinkyfish/settings_store.py
+  shared namespaced preferences</code></pre>
+<p>The exact language-specific descriptors may differ, but the
+registration contract should make these facts discoverable for each
+type: stable type ID, row-content module, form module, persistence/read
+adapter, and optional settings contribution. Common hierarchy operations
+remain in shared node modules.</p>
+<h2 id="completed-migration">Completed migration</h2>
+<ol type="1">
+<li>CHECK established the package structure and optional settings
+contribution.</li>
+<li>NOTE, TODO, and CALC were moved into matching QML and Python type
+directories.</li>
+<li>Public QML/Python operations and stored type IDs remain unchanged.
+Shared hierarchy operations, schema initialization, and unknown-type
+fallback stay in shared modules.</li>
+</ol>
+<h2 id="acceptance-checks">Acceptance checks</h2>
+<ul>
+<li>Adding a source-defined node type has a finite registration
+checklist covering QML rendering/forms/settings and Python
+persistence/read behavior.</li>
+<li>The shared Settings page does not know individual type IDs or
+preference names.</li>
+<li>A type with no global preferences contributes no settings UI.</li>
+<li>Type-level settings persist across restarts through the shared
+app-preference module and are namespaced by stable node type ID.</li>
+<li>Per-node settings remain in that node type’s payload and are not
+overridden when global defaults change.</li>
+<li>Adding/reorganizing a type does not change the hierarchy, shared
+sibling ordering, unknown-type handling, or Python-owned SQL
+authority.</li>
+<li>No runtime plugin loader is introduced without a separate
+requirement.</li>
+</ul>
+<h2 id="out-of-scope">Out of scope</h2>
+<ul>
+<li>Runtime installation/discovery of node types.</li>
+<li>Moving global user preferences into node metadata or typed node
+tables.</li>
+<li>A single cross-language generated registry; the initial contract may
+use explicit static registration in QML and Python.</li>
+<li>Replacing the shared <code>NodeRow</code> or shared
+hierarchy/persistence operations.</li>
+</ul>
+
+</body>
+</html>

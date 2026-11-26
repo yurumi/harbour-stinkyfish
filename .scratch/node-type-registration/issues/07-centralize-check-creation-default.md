@@ -1,0 +1,19 @@
+# Centralize CHECK creation default resolution
+
+Status: ready-for-agent
+
+## Goal
+
+Resolve the CHECK completion action default at one Python boundary used by all
+creation paths, rather than repeating a fallback in the entry point and store.
+
+## Acceptance criteria
+
+- Creation with an omitted action uses the registered CHECK settings default.
+- Explicit valid actions remain honored; invalid values follow the existing
+  validation/error convention.
+- No duplicate fallback literal remains in the entry point and CHECK store.
+- Tests cover the Python entry point and direct store creation with omitted and
+  explicit actions.
+
+## Comments
