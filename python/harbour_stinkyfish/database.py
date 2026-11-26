@@ -4,11 +4,6 @@ import os
 from pathlib import Path
 import sqlite3
 
-from harbour_stinkyfish.node_types.schema_registry import (
-    initialize_node_type_schemas,
-)
-
-
 def default_database_path() -> Path:
     data_home: Path = Path(
         os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share'))
@@ -39,7 +34,11 @@ def initialize_database(database_path: Path) -> None:
                 'due_date DATETIME, '
                 'mode INTEGER)'
             )
-            initialize_node_type_schemas(connection)
+            from harbour_stinkyfish.node_types.registry import NODE_TYPE_DEFINITIONS
+
+            for definition in NODE_TYPE_DEFINITIONS:
+                if definition.schema_initializer is not None:
+                    definition.schema_initializer(connection)
     finally:
         connection.close()
 

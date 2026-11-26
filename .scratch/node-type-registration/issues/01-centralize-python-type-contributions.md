@@ -1,6 +1,6 @@
 # Centralize Python node-type contributions
 
-Status: ready-for-agent
+Status: implemented
 
 ## Goal
 

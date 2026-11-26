@@ -1,14 +1,18 @@
-"""Static node-type registration for QML and type-owned settings."""
+"""Static registration of Python node-type contributions."""
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+import sqlite3
+from typing import Any, Callable, Dict, List, Tuple
 
 from harbour_stinkyfish.node_types.payload import NodePayloadSpec
 
 # CALC-type
 from harbour_stinkyfish.node_types.calc.payload import (
     PAYLOAD_SPEC as CALC_PAYLOAD_SPEC,
+)
+from harbour_stinkyfish.node_types.calc.schema import (
+    initialize_schema as initialize_calc_schema,
 )
 from harbour_stinkyfish.node_types.calc.store import CalcStore
 
@@ -17,11 +21,15 @@ from harbour_stinkyfish.node_types.check import settings as check_settings
 from harbour_stinkyfish.node_types.check.payload import (
     PAYLOAD_SPEC as CHECK_PAYLOAD_SPEC,
 )
+from harbour_stinkyfish.node_types.check.schema import (
+    initialize_schema as initialize_check_schema,
+)
 from harbour_stinkyfish.node_types.check.store import CHECK_NODE_TYPE, CheckStore
 
 # NOTE-type
 from harbour_stinkyfish.node_types.note.schema import (
     TYPED_DATA_TABLE as NOTE_TYPED_DATA_TABLE,
+    initialize_schema as initialize_note_schema,
 )
 from harbour_stinkyfish.node_types.note.store import NoteStore
 
@@ -29,13 +37,20 @@ from harbour_stinkyfish.node_types.note.store import NoteStore
 from harbour_stinkyfish.node_types.todo.payload import (
     PAYLOAD_SPEC as TODO_PAYLOAD_SPEC,
 )
+from harbour_stinkyfish.node_types.todo.schema import (
+    initialize_schema as initialize_todo_schema,
+)
 from harbour_stinkyfish.node_types.todo.store import TodoStore
+
+
+SchemaInitializer = Callable[[sqlite3.Connection], None]
 
 
 @dataclass(frozen=True)
 class NodeTypeDefinition:
     type_id: str
     store_type: Any
+    schema_initializer: SchemaInitializer | None
     payload_spec: NodePayloadSpec | None
     settings_module: Any | None = None
     typed_data_table: str | None = None
@@ -43,24 +58,31 @@ class NodeTypeDefinition:
 
 NODE_TYPE_DEFINITIONS: Tuple[NodeTypeDefinition, ...] = (
     NodeTypeDefinition(
-        'NOTE', NoteStore, None, typed_data_table=NOTE_TYPED_DATA_TABLE
+        type_id='NOTE',
+        store_type=NoteStore,
+        schema_initializer=initialize_note_schema,
+        payload_spec=None,
+        typed_data_table=NOTE_TYPED_DATA_TABLE,
     ),
     NodeTypeDefinition(
-        'TODO',
-        TodoStore,
-        TODO_PAYLOAD_SPEC,
+        type_id='TODO',
+        store_type=TodoStore,
+        schema_initializer=initialize_todo_schema,
+        payload_spec=TODO_PAYLOAD_SPEC,
         typed_data_table=TODO_PAYLOAD_SPEC.table,
     ),
     NodeTypeDefinition(
-        'CALC',
-        CalcStore,
-        CALC_PAYLOAD_SPEC,
+        type_id='CALC',
+        store_type=CalcStore,
+        schema_initializer=initialize_calc_schema,
+        payload_spec=CALC_PAYLOAD_SPEC,
         typed_data_table=CALC_PAYLOAD_SPEC.table,
     ),
     NodeTypeDefinition(
-        CHECK_NODE_TYPE,
-        CheckStore,
-        CHECK_PAYLOAD_SPEC,
+        type_id=CHECK_NODE_TYPE,
+        store_type=CheckStore,
+        schema_initializer=initialize_check_schema,
+        payload_spec=CHECK_PAYLOAD_SPEC,
         settings_module=check_settings,
         typed_data_table=CHECK_PAYLOAD_SPEC.table,
     ),

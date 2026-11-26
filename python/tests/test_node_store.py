@@ -2,9 +2,12 @@ import sqlite3
 
 import pytest
 
+import harbour_stinkyfish.node_types.registry as node_type_registry
+from harbour_stinkyfish.database import initialize_database
 from harbour_stinkyfish.node_store import NodeStore
 from harbour_stinkyfish.node_types.registry import (
     NODE_TYPE_DEFINITIONS,
+    NodeTypeDefinition,
     definition_for_type,
 )
 from harbour_stinkyfish.node_types.check.store import CheckStore
@@ -32,6 +35,34 @@ def test_registered_types_declare_typed_payload_specs():
         assert actual_spec == expected_spec
         if payload_spec is not None:
             assert definition.typed_data_table == payload_spec.table
+
+
+def test_database_initialization_skips_types_without_schema(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        node_type_registry,
+        'NODE_TYPE_DEFINITIONS',
+        (
+            NodeTypeDefinition(
+                type_id='FUTURE',
+                store_type=object,
+                schema_initializer=None,
+                payload_spec=None,
+            ),
+        ),
+    )
+    database_path = tmp_path / 'no-type-schema.sqlite'
+
+    initialize_database(database_path)
+
+    with sqlite3.connect(database_path) as connection:
+        tables = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+
+    assert tables == {'NodeMetaData'}
 
 
 def test_children_of_returns_all_child_types_in_position_order(tmp_path):
