@@ -17,6 +17,7 @@ Column {
     )
     readonly property bool isAutomatic: payload.progress_mode === 1
                                         || (nodeData && nodeData.mode === 1)
+    readonly property int deleteRemorseTimeout: 2000
     readonly property real progress: {
         if (manualProgress !== null) {
             return manualProgress / 100
@@ -31,6 +32,9 @@ Column {
         return 0
     }
     readonly property int progressStep: 25
+
+    signal deleteRequested()
+    signal refreshRequested()
 
     onNodeDataChanged: manualProgress = null
 
@@ -48,6 +52,16 @@ Column {
         if (!nodeData || isAutomatic) {
             return
         }
+        if (progress >= 1) {
+            deleteRemorse.execute(
+                content,
+                qsTr("Deleting"),
+                function() { content.deleteRequested() },
+                deleteRemorseTimeout
+            )
+            return
+        }
+
         var next = nextManualProgress()
         var result = appWindow.updateTodo(
                     nodeData.id,
@@ -62,6 +76,28 @@ Column {
         }
         actionError = ""
         manualProgress = next
+    }
+
+    function resetProgressAfterCanceledDeletion() {
+        if (!nodeData) {
+            return
+        }
+
+        var result = appWindow.updateTodo(
+                    nodeData.id,
+                    nodeData.title,
+                    nodeData.description,
+                    0,
+                    nodeData.mode
+                )
+        if (!result || result.success !== true) {
+            showProgressUpdateError(result)
+            return
+        }
+
+        actionError = ""
+        manualProgress = 0
+        refreshRequested()
     }
 
     function showProgressUpdateError(result) {
@@ -198,5 +234,10 @@ Column {
         wrapMode: Text.Wrap
         font.pixelSize: Theme.fontSizeSmall
         color: Theme.highlightColor
+    }
+
+    RemorseItem {
+        id: deleteRemorse
+        onCanceled: content.resetProgressAfterCanceledDeletion()
     }
 }
