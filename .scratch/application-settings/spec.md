@@ -27,6 +27,14 @@ The first application preference is the default search scope. Its values are
 `all_nodes`. Search requests must carry an explicit scope. The UI loads the
 saved default and sends its current selection to Python.
 
+## Next setting
+
+The default node type for new nodes offers `last_created` and the currently
+registered node types. A fresh installation selects `last_created`; the actual
+most recently created type is remembered across app restarts, with NOTE as the
+fallback before any node has been created. Settings are still persisted
+immediately and are not canceled by leaving the Settings page.
+
 ## Out of scope
 
 - Registering application settings as node-type contributions.

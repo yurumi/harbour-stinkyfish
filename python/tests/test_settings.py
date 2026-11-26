@@ -7,6 +7,8 @@ import pytest
 
 from harbour_stinkyfish.application_settings import (
     DEFAULT_SEARCH_SCOPE,
+    default_node_type_for_new_node,
+    record_last_created_node_type,
     SEARCH_SCOPES,
     read_application_settings,
     write_application_settings,
@@ -113,7 +115,10 @@ def test_application_search_scope_defaults_to_all_nodes_and_normalizes_invalid_v
 
     assert read_application_settings(store) == {
         'success': True,
-        'settings': {'default_search_scope': NodeSearchScope.ALL_NODES.value},
+        'settings': {
+            'default_search_scope': NodeSearchScope.ALL_NODES.value,
+            'default_node_type': 'last_created',
+        },
         'warning': '',
     }
 
@@ -122,6 +127,57 @@ def test_application_search_scope_defaults_to_all_nodes_and_normalizes_invalid_v
 
     assert result['settings']['default_search_scope'] == NodeSearchScope.ALL_NODES.value
     assert 'default_search_scope' in result['warning']
+
+
+def test_application_default_node_type_defaults_to_last_created_and_normalizes_invalid(
+    tmp_path,
+):
+    store = SettingsStore(tmp_path / 'settings.json')
+
+    defaults = read_application_settings(store)
+    assert defaults['settings']['default_node_type'] == 'last_created'
+
+    store.update_application_settings({'default_node_type': 'unsupported'})
+    result = read_application_settings(store)
+
+    assert result['settings']['default_node_type'] == 'last_created'
+    assert 'default_node_type' in result['warning']
+
+
+def test_application_default_node_type_rejects_unregistered_writes(tmp_path):
+    store = SettingsStore(tmp_path / 'settings.json')
+
+    write_application_settings({'default_node_type': 'CHECK'}, store)
+
+    assert store.read_application_settings()[0] == {
+        'default_node_type': 'CHECK',
+    }
+    with pytest.raises(ValueError, match='must be one of'):
+        write_application_settings({'default_node_type': 'unsupported'}, store)
+
+
+def test_last_created_node_type_persists_and_fixed_preference_takes_precedence(
+    tmp_path,
+):
+    settings_path = tmp_path / 'settings.json'
+    store = SettingsStore(settings_path)
+
+    assert default_node_type_for_new_node(store) == 'NOTE'
+    record_last_created_node_type('CHECK', store)
+    reloaded_store = SettingsStore(settings_path)
+
+    assert default_node_type_for_new_node(reloaded_store) == 'CHECK'
+
+    write_application_settings({'default_node_type': 'TODO'}, reloaded_store)
+
+    assert default_node_type_for_new_node(SettingsStore(settings_path)) == 'TODO'
+
+
+def test_unregistered_last_created_node_type_falls_back_to_note(tmp_path):
+    store = SettingsStore(tmp_path / 'settings.json')
+    store.update_application_settings({'last_created_node_type': 'REMOVED_TYPE'})
+
+    assert default_node_type_for_new_node(store) == 'NOTE'
 
 
 def test_application_search_scope_rejects_invalid_writes(tmp_path):
@@ -293,6 +349,34 @@ def test_python_and_qml_node_type_catalogs_match():
         (qml_root / component_path).is_file()
         for component_path in component_paths
     )
+
+
+def test_default_node_type_ui_uses_registered_types_and_resolved_default():
+    qml_root = Path(__file__).resolve().parents[2] / 'qml'
+    settings_source = (
+        qml_root / 'application-settings/ApplicationSettings.qml'
+    ).read_text(encoding='utf-8')
+    add_node_source = (qml_root / 'pages/AddNodePage.qml').read_text(
+        encoding='utf-8',
+    )
+    node_page_source = (qml_root / 'pages/NodePage.qml').read_text(
+        encoding='utf-8',
+    )
+    application_source = (qml_root / 'harbour-stinkyfish.qml').read_text(
+        encoding='utf-8',
+    )
+
+    assert 'MenuItem { text: qsTr("Last created") }' in settings_source
+    assert 'model: NodeTypeRegistry.nodeTypeDefinitions' in settings_source
+    assert 'modelData.label' in settings_source
+    assert 'default_node_type' in settings_source
+    assert 'writeApplicationSettings(updatedSettings)' in settings_source
+    assert 'initialTypeIndex: -1' in add_node_source
+    assert 'appWindow.getDefaultNodeType()' in add_node_source
+    assert 'result.warning' in add_node_source
+    assert "'initialTypeIndex': typeCombo.currentIndex" in add_node_source
+    assert node_page_source.count('AddNodePage.qml') == 2
+    assert "'get_default_node_type'" in application_source
 
 
 def test_check_completion_action_contract_matches_python_sql_and_qml():

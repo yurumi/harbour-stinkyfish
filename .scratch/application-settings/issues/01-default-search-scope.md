@@ -18,8 +18,8 @@ fallback.
   while invalid writes are rejected.
 - Settings UI allows the user to select and save the default search scope.
 - Settings are written as they change; the Settings page does not present a
-  cancel/reject action or roll the selection back. Done closes the page, while
-  normal back navigation leaves already-written values intact.
+  cancel/reject action or roll the selection back. Normal page navigation
+  leaves already-written values intact.
 - A newly opened search page loads that saved default. Changing scope on the
   search page affects that search only and does not save a new default.
 - Search requests and `NodeSearchCriteria` require an explicit scope. A Python

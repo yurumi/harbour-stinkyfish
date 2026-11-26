@@ -66,6 +66,14 @@
         <source>Current level</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Default node type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Last created</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>CalcForm</name>
@@ -529,10 +537,6 @@
     </message>
     <message>
         <source>Database is going to be cleared</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Done</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

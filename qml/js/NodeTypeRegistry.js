@@ -37,6 +37,15 @@ function definitionForType(nodeType) {
     return null
 }
 
+function indexOfType(nodeType) {
+    for (var i = 0; i < nodeTypeDefinitions.length; ++i) {
+        if (nodeTypeDefinitions[i].type === nodeType) {
+            return i
+        }
+    }
+    return -1
+}
+
 function rowContentComponentForType(nodeType) {
     var definition = definitionForType(nodeType)
     return definition && definition.rowContentComponent

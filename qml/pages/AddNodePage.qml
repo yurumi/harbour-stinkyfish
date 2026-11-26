@@ -7,7 +7,7 @@ Dialog {
     id: addNodeDialog
 
     property int parentNodeId: -1
-    property int initialTypeIndex: 0
+    property int initialTypeIndex: -1
     property var availableNodeTypes: NodeTypeRegistry.nodeTypeDefinitions
     readonly property var selectedTypeDefinition: (
         typeCombo.currentIndex >= 0
@@ -32,6 +32,9 @@ Dialog {
                         + (result && result.error ? result.error : 'Unknown error'))
             return false
         }
+        if (result.warning) {
+            console.log('[Python node create warning]: ' + result.warning)
+        }
         return true
     }
 
@@ -44,6 +47,21 @@ Dialog {
             'initialTypeIndex': typeCombo.currentIndex
         })
     }
+
+    function loadInitialType() {
+        if (initialTypeIndex >= 0) {
+            typeCombo.currentIndex = initialTypeIndex < availableNodeTypes.length
+                    ? initialTypeIndex : 0
+            return
+        }
+
+        var result = appWindow.getDefaultNodeType()
+        var typeIndex = result && result.success === true
+                ? NodeTypeRegistry.indexOfType(result.node_type) : 0
+        typeCombo.currentIndex = typeIndex >= 0 ? typeIndex : 0
+    }
+
+    Component.onCompleted: loadInitialType()
 
     onAccepted: createNode()
 

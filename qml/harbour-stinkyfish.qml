@@ -119,6 +119,10 @@ ApplicationWindow
         return _callPythonSync('write_application_settings', [values])
     }
 
+    function getDefaultNodeType() {
+        return _callPythonSync('get_default_node_type', [])
+    }
+
     function deleteNodes(nodeIds) {
         return _callPythonSync('delete_nodes', [nodeIds])
     }

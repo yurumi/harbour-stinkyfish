@@ -359,6 +359,7 @@ def test_application_settings_are_exposed_to_qml(entry_point):
 
     assert defaults['success'] is True
     assert defaults['settings']['default_search_scope'] == 'all_nodes'
+    assert defaults['settings']['default_node_type'] == 'last_created'
 
     saved = entry_point.write_application_settings(
         {'default_search_scope': 'current_subtree'}
@@ -367,7 +368,49 @@ def test_application_settings_are_exposed_to_qml(entry_point):
     assert saved == {'success': True}
     assert entry_point.read_application_settings()['settings'] == {
         'default_search_scope': 'current_subtree',
+        'default_node_type': 'last_created',
     }
+
+
+def test_successful_creation_updates_last_created_node_type(entry_point):
+    created = entry_point.create_check(0, 'Remember this type', '')
+
+    assert created['success'] is True
+    assert entry_point.get_default_node_type() == {
+        'success': True,
+        'node_type': 'CHECK',
+    }
+
+    entry_point.write_application_settings({'default_node_type': 'TODO'})
+    assert entry_point.create_note(0, 'Create despite fixed default', '')['success']
+    assert entry_point.get_default_node_type()['node_type'] == 'TODO'
+
+    entry_point.write_application_settings({'default_node_type': 'last_created'})
+    assert entry_point.get_default_node_type()['node_type'] == 'NOTE'
+
+
+def test_new_node_default_falls_back_to_note_before_first_creation(entry_point):
+    assert entry_point.get_default_node_type() == {
+        'success': True,
+        'node_type': 'NOTE',
+    }
+
+
+def test_failed_creation_does_not_change_last_created_node_type(
+    entry_point,
+    monkeypatch,
+):
+    entry_point.create_todo(0, 'Remember TODO', '')
+
+    def fail_create(*_args, **_kwargs):
+        raise ValueError('creation failed')
+
+    monkeypatch.setattr(entry_point.check_store, 'create', fail_create)
+    failed = entry_point.create_check(0, 'Do not remember', '')
+
+    assert failed == {'success': False, 'error': 'creation failed'}
+    entry_point.write_application_settings({'default_node_type': 'last_created'})
+    assert entry_point.get_default_node_type()['node_type'] == 'TODO'
 
 
 def test_application_settings_reject_invalid_scope(entry_point):

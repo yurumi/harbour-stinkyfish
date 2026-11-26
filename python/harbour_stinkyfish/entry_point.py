@@ -5,6 +5,8 @@ import sqlite3
 from typing import Any, Callable, Dict, List
 
 from harbour_stinkyfish.application_settings import (
+    default_node_type_for_new_node as resolve_default_node_type_for_new_node,
+    record_last_created_node_type,
     read_application_settings as read_application_preferences,
     write_application_settings as write_application_preferences,
 )
@@ -87,6 +89,23 @@ def _call_with_qml_settings_result(operation: Callable[[], Dict[str, Any]]) -> D
         return operation()
     except Exception as error:
         return {'success': False, 'error': str(error)}
+
+
+def _create_registered_node(
+    node_type: str,
+    operation: Callable[[], int],
+) -> Dict[str, Any]:
+    result = _call_with_qml_result(operation, result_key='node_id')
+    if not result['success']:
+        return result
+
+    try:
+        record_last_created_node_type(node_type, settings_store)
+    except Exception as error:
+        result['warning'] = (
+            f'Node created, but its type preference was not saved: {error}'
+        )
+    return result
 
 
 def children_of(parent_id: int) -> List[Dict[str, Any]]:
@@ -172,6 +191,16 @@ def write_application_settings(values: Dict[str, Any]) -> Dict[str, Any]:
     )
 
 
+def get_default_node_type() -> Dict[str, Any]:
+    """Resolve the selected default node type for a new-node form."""
+    return _call_with_qml_settings_result(
+        lambda: {
+            'success': True,
+            'node_type': resolve_default_node_type_for_new_node(settings_store),
+        }
+    )
+
+
 def create_note(
     parent_id: int,
     title: str,
@@ -179,9 +208,9 @@ def create_note(
     priority: int = 0,
 ) -> Dict[str, Any]:
     """Create a NOTE node and return its ID to QML."""
-    return _call_with_qml_result(
+    return _create_registered_node(
+        'NOTE',
         lambda: note_store.create(parent_id, title, description, priority),
-        result_key='node_id',
     )
 
 
@@ -193,7 +222,8 @@ def create_todo(
     mode: int | float = 0,
 ) -> Dict[str, Any]:
     """Create a TODO node and return its ID to QML."""
-    return _call_with_qml_result(
+    return _create_registered_node(
+        'TODO',
         lambda: todo_store.create(
             parent_id,
             title,
@@ -201,7 +231,6 @@ def create_todo(
             _normalize_qml_integer(status),
             _normalize_qml_integer(mode),
         ),
-        result_key='node_id',
     )
 
 
@@ -214,7 +243,8 @@ def create_calc(
     mode: int | float,
 ) -> Dict[str, Any]:
     """Create a CALC node and return its ID to QML."""
-    return _call_with_qml_result(
+    return _create_registered_node(
+        'CALC',
         lambda: calc_store.create(
             parent_id,
             title,
@@ -223,7 +253,6 @@ def create_calc(
             value,
             _normalize_qml_integer(mode),
         ),
-        result_key='node_id',
     )
 
 
@@ -234,14 +263,14 @@ def create_check(
     completion_action: str | None = None,
 ) -> Dict[str, Any]:
     """Create a CHECK node and return its ID to QML."""
-    return _call_with_qml_result(
+    return _create_registered_node(
+        'CHECK',
         lambda: check_store.create(
             parent_id,
             title,
             description,
             completion_action,
         ),
-        result_key='node_id',
     )
 
 
