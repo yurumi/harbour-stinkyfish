@@ -1,22 +1,20 @@
-# Keep obsolete preference cleanup out of SettingsStore
+# Preserve legacy CHECK preference keys
 
-Status: ready-for-agent
+Status: wontfix
 
-## Goal
+## Decision
 
-Keep `SettingsStore` as a generic persistence primitive while moving
-type-specific normalization and removal of explicitly obsolete preference keys
-to the node type's settings boundary.
+Do not add cleanup or migration for the old CHECK JSON keys. They remain stored
+and are returned as unknown preferences, but current CHECK behavior ignores
+them. New action preferences are written alongside them.
 
-## Acceptance criteria
+## Rationale
 
-- The generic settings store no longer accepts CHECK-specific obsolete-key
-  policy or otherwise needs to know node-type schema details.
-- Saving CHECK preferences removes the explicitly obsolete boolean keys.
-- Unknown future CHECK keys and unrelated namespaces remain preserved unless
-  explicitly marked obsolete by the type.
-- Reading and writing malformed or legacy settings retains the current warning
-  and fallback behavior.
-- Tests cover both obsolete-key removal and preservation of unknown keys.
+- Retaining these small values avoids discarding preferences that an older app
+  version could use after a downgrade.
+- Their presence does not affect current CHECK behavior or require a migration.
 
 ## Comments
+
+- `SettingsStore` remains a generic read/merge/write service and preserves
+  unknown namespace values when saving.

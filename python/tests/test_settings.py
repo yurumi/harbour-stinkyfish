@@ -110,6 +110,8 @@ def test_check_settings_validate_known_keys_but_allow_future_keys(tmp_path):
     }, store)
 
     assert store.read_namespace('CHECK')[0] == {
+        'auto_delete_default': False,
+        'move_to_end_default': True,
         'completion_action_default': 'move_to_end',
         'future_check_option': {'enabled': True},
     }
@@ -128,7 +130,19 @@ def test_old_check_preferences_are_ignored_not_mapped(tmp_path):
 
     result = read_type_settings('CHECK', store)
 
-    assert result['settings']['completion_action_default'] == 'delete'
+    assert result['settings'] == {
+        'auto_delete_default': False,
+        'move_to_end_default': True,
+        'completion_action_default': 'delete',
+    }
+
+    write_type_settings('CHECK', {'completion_action_default': 'keep'}, store)
+
+    assert store.read_namespace('CHECK')[0] == {
+        'auto_delete_default': False,
+        'move_to_end_default': True,
+        'completion_action_default': 'keep',
+    }
 
 
 def test_settings_are_only_exposed_for_registered_types_with_settings(tmp_path):

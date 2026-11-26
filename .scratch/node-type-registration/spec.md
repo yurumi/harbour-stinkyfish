@@ -37,10 +37,11 @@ hardcoding individual node types.
 3. **Completion-action rules are duplicated.** Allowed values and defaults are
    repeated across Python settings, the CHECK store, QML, and the SQLite
    constraint. The two CHECK UI surfaces also duplicate their option lists.
-4. **The generic settings store owns type cleanup policy.**
-   `SettingsStore.update_namespace` accepts type-specific obsolete keys, while
-   the registry discovers that policy through an optional module attribute.
-   Old JSON keys remain visible in normalized reads until the next write.
+4. **Obsolete settings keys are retained.** Legacy CHECK JSON keys are ignored
+   by the current UI and behavior. They are returned as unknown values and
+   remain in the JSON document after saves; this is intentional because cleanup
+   is not required for correctness and retaining them supports downgrade
+   compatibility.
 5. **CHECK creation defaults are split.** The entry point resolves the default
    separately from `CheckStore.create`, so behavior can depend on which
    creation path is used.
@@ -66,10 +67,9 @@ hardcoding individual node types.
   SQLite, and QML. Avoid duplicating the UI option structure where practical,
   and add consistency tests for the values and defaults that cannot be shared
   across runtimes.
-- Keep `SettingsStore` a generic read/merge/write primitive. Type-specific
-  normalization and removal of explicitly obsolete keys belong at the
-  type-settings boundary; preserve unknown future keys unless a type explicitly
-  marks a key obsolete.
+- Keep `SettingsStore` a generic read/merge/write primitive. Preserve unknown
+  and obsolete keys when saving; legacy CHECK booleans remain ignored and are
+  not mapped to the exclusive action preference.
 - Resolve CHECK creation defaults at one Python boundary used by every creation
   path.
 - Retain the current explicit QML/Python public operations unless a separate
@@ -90,8 +90,8 @@ hardcoding individual node types.
   types, unknown node types, and nodes without typed payload data.
 - CHECK action values, UI options, and defaults agree across their runtime
   boundaries, with regression tests for delete precedence and creation defaults.
-- Settings writes remove explicitly obsolete CHECK keys without deleting
-  unrelated unknown keys or requiring type-specific policy in `SettingsStore`.
+- Saving CHECK settings preserves legacy boolean keys and other unknown keys;
+  legacy booleans do not affect the selected action.
 - The full Python test suite and available QML/build validation pass. Device or
   emulator validation is recorded separately when the Sailfish SDK is
   available.

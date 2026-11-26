@@ -11,10 +11,6 @@ COMPLETION_ACTIONS: Tuple[str, ...] = (
     MOVE_TO_END,
     DELETE,
 )
-OBSOLETE_SETTINGS_KEYS: Tuple[str, ...] = (
-    'auto_delete_default',
-    'move_to_end_default',
-)
 DEFAULT_SETTINGS: Dict[str, str] = {
     'completion_action_default': DELETE,
 }

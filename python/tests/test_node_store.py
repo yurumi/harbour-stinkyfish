@@ -765,6 +765,93 @@ def test_check_schema_replaces_old_options_without_mapping_them(tmp_path):
     assert 'move_to_end' not in columns
 
 
+def test_registered_schemas_are_created_and_reopened_idempotently(tmp_path):
+    database_path = tmp_path / 'registered-schemas.sqlite'
+
+    NodeStore(database_path)
+    with sqlite3.connect(database_path) as connection:
+        initial_schemas = {
+            row[0]: row[1]
+            for row in connection.execute(
+                "SELECT name, sql FROM sqlite_master "
+                "WHERE type = 'table' AND name LIKE 'NodeData%'"
+            )
+        }
+
+    NodeStore(database_path)
+    with sqlite3.connect(database_path) as connection:
+        reopened_schemas = {
+            row[0]: row[1]
+            for row in connection.execute(
+                "SELECT name, sql FROM sqlite_master "
+                "WHERE type = 'table' AND name LIKE 'NodeData%'"
+            )
+        }
+
+    assert set(initial_schemas) == {
+        'NodeDataNote',
+        'NodeDataTodo',
+        'NodeDataCalc',
+        'NodeDataCheck',
+    }
+    assert reopened_schemas == initial_schemas
+    assert "CHECK(completion_action IN ('keep', 'move_to_end', 'delete'))" in (
+        initial_schemas['NodeDataCheck']
+    )
+
+
+def test_check_schema_repairs_missing_action_constraint(tmp_path):
+    database_path = tmp_path / 'incomplete-check-schema.sqlite'
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            'CREATE TABLE NodeMetaData ('
+            'id INTEGER PRIMARY KEY, parentId INTEGER, position INTEGER, '
+            'type TEXT, title TEXT, description TEXT, priority INTEGER, '
+            'due_date DATETIME, mode INTEGER)'
+        )
+        connection.execute(
+            'CREATE TABLE NodeDataCheck ('
+            'refId INTEGER NOT NULL, is_checked INTEGER NOT NULL DEFAULT 0, '
+            "completion_action TEXT NOT NULL DEFAULT 'keep')"
+        )
+        connection.execute(
+            'INSERT INTO NodeMetaData '
+            '(id, parentId, position, type, title, description) '
+            "VALUES (1, 0, 0, 'CHECK', 'Existing CHECK', '')"
+        )
+        connection.execute(
+            'INSERT INTO NodeMetaData '
+            '(id, parentId, position, type, title, description) '
+            "VALUES (2, 0, 1, 'CHECK', 'Invalid CHECK', '')"
+        )
+        connection.execute(
+            'INSERT INTO NodeDataCheck (refId, is_checked, completion_action) '
+            "VALUES (1, 1, 'delete')"
+        )
+        connection.execute(
+            'INSERT INTO NodeDataCheck (refId, is_checked, completion_action) '
+            "VALUES (2, 0, 'unsupported')"
+        )
+
+    store = NodeStore(database_path)
+
+    assert store.node_by_id(1)['payload'] == {
+        'is_checked': True,
+        'completion_action': 'delete',
+    }
+    assert store.node_by_id(2)['payload'] == {
+        'is_checked': False,
+        'completion_action': 'keep',
+    }
+    with sqlite3.connect(database_path) as connection:
+        with pytest.raises(sqlite3.IntegrityError):
+            connection.execute(
+                'INSERT INTO NodeDataCheck '
+                '(refId, is_checked, completion_action) VALUES (2, 0, ?)',
+                ('unsupported',),
+            )
+
+
 def test_delete_nodes_removes_normalized_subtrees_from_multiple_parents(tmp_path):
     database_path = tmp_path / 'nodes.sqlite'
     store = NodeStore(database_path)

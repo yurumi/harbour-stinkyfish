@@ -74,12 +74,7 @@ def write_type_settings(
 ) -> Dict[str, Any]:
     definition = _settings_definition(type_id)
     validated = definition.settings_module.validate_settings_update(values)
-    obsolete_keys = getattr(
-        definition.settings_module,
-        'OBSOLETE_SETTINGS_KEYS',
-        (),
-    )
-    settings_store.update_namespace(type_id, validated, obsolete_keys)
+    settings_store.update_namespace(type_id, validated)
     return {'success': True}
 
 

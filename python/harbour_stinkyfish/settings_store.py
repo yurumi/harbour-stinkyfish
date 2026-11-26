@@ -35,7 +35,6 @@ class SettingsStore:
         self,
         namespace: str,
         updates: Dict[str, Any],
-        remove_keys: Tuple[str, ...] = (),
     ) -> None:
         try:
             document = self._read_document()
@@ -50,8 +49,6 @@ class SettingsStore:
         current_values = node_types.get(namespace)
         if not isinstance(current_values, dict):
             current_values = {}
-        for key in remove_keys:
-            current_values.pop(key, None)
         current_values.update(updates)
         node_types[namespace] = current_values
 

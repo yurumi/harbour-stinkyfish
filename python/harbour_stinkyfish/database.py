@@ -5,6 +5,10 @@ from pathlib import Path
 import sqlite3
 from typing import Tuple
 
+from harbour_stinkyfish.node_types.schema_registry import (
+    initialize_node_type_schemas,
+)
+
 
 TYPED_DATA_TABLES: Tuple[str, ...] = (
     'NodeDataNote',
@@ -44,65 +48,9 @@ def initialize_database(database_path: Path) -> None:
                 'due_date DATETIME, '
                 'mode INTEGER)'
             )
-            connection.execute(
-                'CREATE TABLE IF NOT EXISTS NodeDataNote ('
-                'refId INTEGER NOT NULL, '
-                'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
-            )
-            connection.execute(
-                'CREATE TABLE IF NOT EXISTS NodeDataTodo ('
-                'refId INTEGER NOT NULL, '
-                'status INTEGER, '
-                'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
-            )
-            connection.execute(
-                'CREATE TABLE IF NOT EXISTS NodeDataCalc ('
-                'refId INTEGER NOT NULL, '
-                'operator TEXT, '
-                'value TEXT, '
-                'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
-            )
-            _ensure_check_table(connection)
+            initialize_node_type_schemas(connection)
     finally:
         connection.close()
-
-
-def _ensure_check_table(connection: sqlite3.Connection) -> None:
-    connection.execute(
-        'CREATE TABLE IF NOT EXISTS NodeDataCheck ('
-        'refId INTEGER NOT NULL, '
-        'is_checked INTEGER NOT NULL DEFAULT 0, '
-        "completion_action TEXT NOT NULL DEFAULT 'keep' "
-        "CHECK(completion_action IN ('keep', 'move_to_end', 'delete')), "
-        'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
-    )
-    columns = {
-        row[1]
-        for row in connection.execute('PRAGMA table_info(NodeDataCheck)')
-    }
-    if 'completion_action' in columns and not {
-        'auto_delete', 'move_to_end'
-    }.intersection(columns):
-        return
-
-    checked_value = 'is_checked' if 'is_checked' in columns else '0'
-    connection.execute(
-        'CREATE TABLE NodeDataCheck_replacement ('
-        'refId INTEGER NOT NULL, '
-        'is_checked INTEGER NOT NULL DEFAULT 0, '
-        "completion_action TEXT NOT NULL DEFAULT 'keep' "
-        "CHECK(completion_action IN ('keep', 'move_to_end', 'delete')), "
-        'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
-    )
-    connection.execute(
-        'INSERT INTO NodeDataCheck_replacement '
-        '(refId, is_checked, completion_action) '
-        f'SELECT refId, {checked_value}, \'keep\' FROM NodeDataCheck'
-    )
-    connection.execute('DROP TABLE NodeDataCheck')
-    connection.execute(
-        'ALTER TABLE NodeDataCheck_replacement RENAME TO NodeDataCheck'
-    )
 
 
 def open_database(

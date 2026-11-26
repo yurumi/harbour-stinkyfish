@@ -1,6 +1,6 @@
 # Register type-owned schema initialization
 
-Status: ready-for-agent
+Status: implemented
 
 ## Goal
 
