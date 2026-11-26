@@ -11,7 +11,7 @@ Page {
     property var launchNodePage: null
     property bool isSearchSelectionMode: false
     property var selectedSearchNodeIds: []
-    property int selectedSearchScopeIndex: 1
+    property int selectedSearchScopeIndex: 0
     property string searchQuery: ""
     property var searchQueryField: null
     property int searchRequestId: 0
@@ -32,9 +32,9 @@ Page {
     property bool isLoadingMoreResults: false
     readonly property int searchBatchSize: 50
     readonly property var searchScopes: [
-        "current_level",
+        "all_nodes",
         "current_subtree",
-        "all_nodes"
+        "current_level"
     ]
     readonly property var priorityOptions: [
         { "label": qsTr("LOW"), "value": 1 },
@@ -465,9 +465,9 @@ Page {
                 enabled: !nodeSearchPage.isSearchSelectionMode
 
                 menu: ContextMenu {
-                    MenuItem { text: qsTr("Current level") }
-                    MenuItem { text: qsTr("Current subtree") }
                     MenuItem { text: qsTr("All nodes") }
+                    MenuItem { text: qsTr("Current subtree") }
+                    MenuItem { text: qsTr("Current level") }
                 }
 
                 onCurrentIndexChanged: {
