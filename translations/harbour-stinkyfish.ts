@@ -93,19 +93,23 @@
 <context>
     <name>CheckForm</name>
     <message>
-        <source>Delete when checked</source>
+        <source>When checked</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Delete this CHECK and its children after the undo period.</source>
+        <source>Choose what happens when completed. Delete removes this CHECK and its children after the undo period.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to end when checked</source>
+        <source>Keep in place</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move this CHECK to the end of its sibling list when checked.</source>
+        <source>Move to end</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -143,15 +147,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Delete CHECKs when checked by default</source>
+        <source>Default for new CHECKs</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>New CHECKs use this default; existing CHECKs keep their own setting.</source>
+        <source>Changes apply only to newly created CHECKs.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move completed CHECKs to the end by default</source>
+        <source>Keep in place</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to end</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

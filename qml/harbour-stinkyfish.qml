@@ -73,10 +73,10 @@ ApplicationWindow
         return _callPythonSync('create_calc', [parentId, title, description, operator, value, mode])
     }
 
-    function createCheck(parentId, title, description, autoDelete, moveToEnd) {
+    function createCheck(parentId, title, description, completionAction) {
         return _callPythonSync(
             'create_check',
-            [parentId, title, description, autoDelete, moveToEnd]
+            [parentId, title, description, completionAction]
         )
     }
 
@@ -92,10 +92,10 @@ ApplicationWindow
         return _callPythonSync('update_calc', [nodeId, title, description, operator, value, mode])
     }
 
-    function updateCheck(nodeId, title, description, autoDelete, moveToEnd) {
+    function updateCheck(nodeId, title, description, completionAction) {
         return _callPythonSync(
             'update_check',
-            [nodeId, title, description, autoDelete, moveToEnd]
+            [nodeId, title, description, completionAction]
         )
     }
 

@@ -215,42 +215,26 @@ def create_check(
     parent_id: int,
     title: str,
     description: str,
-    auto_delete: bool | None = None,
-    move_to_end: bool | None = None,
+    completion_action: str | None = None,
 ) -> Dict[str, Any]:
     """Create a CHECK node and return its ID to QML."""
-    resolved_auto_delete, resolved_move_to_end = _check_creation_options(
-        auto_delete,
-        move_to_end,
-    )
+    resolved_action = _check_creation_action(completion_action)
     return _call_with_qml_result(
         lambda: check_store.create(
             parent_id,
             title,
             description,
-            resolved_auto_delete,
-            resolved_move_to_end,
+            resolved_action,
         ),
         result_key='node_id',
     )
 
 
-def _check_creation_options(
-    auto_delete: bool | None,
-    move_to_end: bool | None,
-) -> tuple[bool, bool]:
+def _check_creation_action(completion_action: str | None) -> str:
+    if completion_action is not None:
+        return completion_action
     defaults = read_node_type_settings('CHECK').get('settings', {})
-    resolved_auto_delete = (
-        defaults.get('auto_delete_default', True)
-        if auto_delete is None
-        else auto_delete
-    )
-    resolved_move_to_end = (
-        defaults.get('move_to_end_default', True)
-        if move_to_end is None
-        else move_to_end
-    )
-    return resolved_auto_delete, resolved_move_to_end
+    return defaults.get('completion_action_default', 'delete')
 
 
 def update_note(
@@ -288,17 +272,15 @@ def update_check(
     node_id: int,
     title: str,
     description: str,
-    auto_delete: bool,
-    move_to_end: bool,
+    completion_action: str,
 ) -> Dict[str, Any]:
-    """Update a CHECK node's metadata and completion options."""
+    """Update a CHECK node's metadata and completion action."""
     return _call_with_qml_result(
         lambda: check_store.update(
             node_id,
             title,
             description,
-            auto_delete,
-            move_to_end,
+            completion_action,
         )
     )
 

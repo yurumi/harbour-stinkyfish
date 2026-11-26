@@ -5,11 +5,22 @@ from pathlib import Path
 from typing import Any, Dict
 
 from harbour_stinkyfish.database import open_database
-from harbour_stinkyfish.node_types.check.settings import DEFAULT_SETTINGS
+from harbour_stinkyfish.node_types.check.settings import (
+    COMPLETION_ACTIONS,
+    DELETE,
+    DEFAULT_SETTINGS,
+    MOVE_TO_END,
+)
 from harbour_stinkyfish.node_writer import NodeMetadata, NodeWriter
 
 
 CHECK_NODE_TYPE = 'CHECK'
+
+
+def _validate_completion_action(action: str) -> None:
+    if action not in COMPLETION_ACTIONS:
+        choices = ', '.join(COMPLETION_ACTIONS)
+        raise ValueError(f'CHECK completion_action must be one of: {choices}')
 
 
 def _validate_boolean(value: bool, field_name: str) -> None:
@@ -23,9 +34,8 @@ def enrich_check_payload(
     payload: Dict[str, Any],
 ) -> None:
     del connection, row
-    for field_name in ('is_checked', 'auto_delete', 'move_to_end'):
-        if field_name in payload:
-            payload[field_name] = bool(payload[field_name])
+    if 'is_checked' in payload:
+        payload['is_checked'] = bool(payload['is_checked'])
 
 
 class CheckStore:
@@ -38,19 +48,11 @@ class CheckStore:
         parent_id: int,
         title: str,
         description: str,
-        auto_delete: bool | None = None,
-        move_to_end: bool | None = None,
+        completion_action: str | None = None,
     ) -> int:
-        auto_delete = (
-            DEFAULT_SETTINGS['auto_delete_default']
-            if auto_delete is None else auto_delete
-        )
-        move_to_end = (
-            DEFAULT_SETTINGS['move_to_end_default']
-            if move_to_end is None else move_to_end
-        )
-        _validate_boolean(auto_delete, 'auto_delete')
-        _validate_boolean(move_to_end, 'move_to_end')
+        if completion_action is None:
+            completion_action = DEFAULT_SETTINGS['completion_action_default']
+        _validate_completion_action(completion_action)
         metadata = NodeMetadata(
             parent_id=parent_id,
             node_type=CHECK_NODE_TYPE,
@@ -62,8 +64,7 @@ class CheckStore:
             lambda connection, node_id: self._insert_check_data(
                 connection,
                 node_id,
-                auto_delete,
-                move_to_end,
+                completion_action,
             ),
         )
 
@@ -72,20 +73,17 @@ class CheckStore:
         node_id: int,
         title: str,
         description: str,
-        auto_delete: bool,
-        move_to_end: bool,
+        completion_action: str,
     ) -> None:
-        _validate_boolean(auto_delete, 'auto_delete')
-        _validate_boolean(move_to_end, 'move_to_end')
+        _validate_completion_action(completion_action)
         self.writer.update_node(
             node_id,
             CHECK_NODE_TYPE,
             {'title': title, 'description': description},
-            lambda connection: self._update_check_options(
+            lambda connection: self._update_completion_action(
                 connection,
                 node_id,
-                auto_delete,
-                move_to_end,
+                completion_action,
             ),
         )
 
@@ -96,7 +94,7 @@ class CheckStore:
         try:
             with connection:
                 check = connection.execute(
-                    'SELECT node.parentId AS parent_id, check_data.move_to_end '
+                    'SELECT node.parentId AS parent_id, check_data.completion_action '
                     'FROM NodeMetaData AS node '
                     'JOIN NodeDataCheck AS check_data ON check_data.refId = node.id '
                     'WHERE node.id = ? AND node.type = ?',
@@ -104,6 +102,9 @@ class CheckStore:
                 ).fetchone()
                 if check is None:
                     raise ValueError(f'CHECK data does not exist: {node_id}')
+                completion_action = check['completion_action']
+                if is_checked and completion_action == DELETE:
+                    raise ValueError('CHECK is configured to be deleted when checked')
                 cursor = connection.execute(
                     'UPDATE NodeDataCheck SET is_checked = ? '
                     'WHERE refId = ?',
@@ -111,7 +112,7 @@ class CheckStore:
                 )
                 if cursor.rowcount != 1:
                     raise ValueError(f'CHECK data does not exist: {node_id}')
-                if is_checked and check['move_to_end']:
+                if is_checked and completion_action == MOVE_TO_END:
                     self._move_to_sibling_end(connection, node_id, check['parent_id'])
         finally:
             connection.close()
@@ -167,27 +168,25 @@ class CheckStore:
     def _insert_check_data(
         connection: sqlite3.Connection,
         node_id: int,
-        auto_delete: bool,
-        move_to_end: bool,
+        completion_action: str,
     ) -> None:
         connection.execute(
             'INSERT INTO NodeDataCheck '
-            '(refId, is_checked, auto_delete, move_to_end) '
-            'VALUES (?, ?, ?, ?)',
-            (node_id, 0, int(auto_delete), int(move_to_end)),
+            '(refId, is_checked, completion_action) '
+            'VALUES (?, ?, ?)',
+            (node_id, 0, completion_action),
         )
 
     @staticmethod
-    def _update_check_options(
+    def _update_completion_action(
         connection: sqlite3.Connection,
         node_id: int,
-        auto_delete: bool,
-        move_to_end: bool,
+        completion_action: str,
     ) -> None:
         cursor = connection.execute(
-            'UPDATE NodeDataCheck SET auto_delete = ?, move_to_end = ? '
+            'UPDATE NodeDataCheck SET completion_action = ? '
             'WHERE refId = ?',
-            (int(auto_delete), int(move_to_end), node_id),
+            (completion_action, node_id),
         )
         if cursor.rowcount != 1:
             raise ValueError(f'CHECK data does not exist: {node_id}')

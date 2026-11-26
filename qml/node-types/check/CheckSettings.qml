@@ -1,6 +1,8 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 
+import "CheckCompletionAction.js" as CheckCompletionAction
+
 Column {
     id: checkSettings
 
@@ -15,21 +17,16 @@ Column {
         if (!result || result.success !== true) {
             Notices.show(result && result.error
                          ? result.error : qsTr("Could not load CHECK settings"))
-            lastSavedSettings = {
-                "auto_delete_default": autoDeleteSwitch.checked,
-                "move_to_end_default": moveToEndSwitch.checked
-            }
+            lastSavedSettings = { "completion_action_default": selectedAction() }
             settingsLoaded = true
             return
         }
 
         loadingSettings = true
-        autoDeleteSwitch.checked = result.settings.auto_delete_default
-        moveToEndSwitch.checked = result.settings.move_to_end_default
-        lastSavedSettings = {
-            "auto_delete_default": autoDeleteSwitch.checked,
-            "move_to_end_default": moveToEndSwitch.checked
-        }
+        completionActionCombo.currentIndex = CheckCompletionAction.indexOf(
+                    result.settings.completion_action_default
+                )
+        lastSavedSettings = { "completion_action_default": selectedAction() }
         loadingSettings = false
         settingsLoaded = true
 
@@ -43,15 +40,13 @@ Column {
             return
         }
 
-        var updatedSettings = {
-            "auto_delete_default": autoDeleteSwitch.checked,
-            "move_to_end_default": moveToEndSwitch.checked
-        }
+        var updatedSettings = { "completion_action_default": selectedAction() }
         var result = appWindow.writeNodeTypeSettings("CHECK", updatedSettings)
         if (!result || result.success !== true) {
             loadingSettings = true
-            autoDeleteSwitch.checked = lastSavedSettings.auto_delete_default
-            moveToEndSwitch.checked = lastSavedSettings.move_to_end_default
+            completionActionCombo.currentIndex = CheckCompletionAction.indexOf(
+                        lastSavedSettings.completion_action_default
+                    )
             loadingSettings = false
             Notices.show(result && result.error
                          ? result.error : qsTr("Could not save CHECK settings"))
@@ -60,25 +55,28 @@ Column {
         lastSavedSettings = updatedSettings
     }
 
+    function selectedAction() {
+        return CheckCompletionAction.valueAt(completionActionCombo.currentIndex)
+    }
+
     Component.onCompleted: loadSettings()
 
     SectionHeader {
         text: qsTr("CHECK")
     }
 
-    TextSwitch {
-        id: autoDeleteSwitch
-        text: qsTr("Delete CHECKs when checked by default")
-        description: qsTr("New CHECKs use this default; existing CHECKs keep their own setting.")
-        checked: true
-        onCheckedChanged: checkSettings.saveSettings()
-    }
+    ComboBox {
+        id: completionActionCombo
+        width: parent.width
+        label: qsTr("Default for new CHECKs")
+        description: qsTr("Changes apply only to newly created CHECKs.")
+        currentIndex: CheckCompletionAction.indexOf(CheckCompletionAction.DELETE)
+        onCurrentIndexChanged: checkSettings.saveSettings()
 
-    TextSwitch {
-        id: moveToEndSwitch
-        text: qsTr("Move completed CHECKs to the end by default")
-        description: qsTr("New CHECKs use this default; existing CHECKs keep their own setting.")
-        checked: true
-        onCheckedChanged: checkSettings.saveSettings()
+        menu: ContextMenu {
+            MenuItem { text: qsTr("Keep in place") }
+            MenuItem { text: qsTr("Move to end") }
+            MenuItem { text: qsTr("Delete") }
+        }
     }
 }

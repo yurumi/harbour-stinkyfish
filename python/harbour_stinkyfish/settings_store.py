@@ -31,7 +31,12 @@ class SettingsStore:
             return {}, f'Could not read {namespace} settings; defaults were used.'
         return dict(values), ''
 
-    def update_namespace(self, namespace: str, updates: Dict[str, Any]) -> None:
+    def update_namespace(
+        self,
+        namespace: str,
+        updates: Dict[str, Any],
+        remove_keys: Tuple[str, ...] = (),
+    ) -> None:
         try:
             document = self._read_document()
         except (OSError, ValueError, json.JSONDecodeError):
@@ -45,6 +50,8 @@ class SettingsStore:
         current_values = node_types.get(namespace)
         if not isinstance(current_values, dict):
             current_values = {}
+        for key in remove_keys:
+            current_values.pop(key, None)
         current_values.update(updates)
         node_types[namespace] = current_values
 

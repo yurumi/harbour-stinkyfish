@@ -2,6 +2,7 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 
 import "../../delegates/row-content" as SharedRowContent
+import "CheckCompletionAction.js" as CheckCompletionAction
 
 Column {
     id: content
@@ -12,7 +13,10 @@ Column {
     property bool cutPendingMode: false
     readonly property var payload: nodeData && nodeData.payload ? nodeData.payload : ({})
     readonly property bool isChecked: payload.is_checked === true
-    readonly property bool autoDelete: payload.auto_delete === true
+    readonly property string completionAction: payload.completion_action
+                                                ? payload.completion_action
+                                                : CheckCompletionAction.KEEP_IN_PLACE
+    readonly property bool deletesOnCompletion: completionAction === CheckCompletionAction.DELETE
     readonly property int controlSize: 100 * Theme.pixelRatio
     readonly property int deleteRemorseTimeout: 2000
 
@@ -26,7 +30,7 @@ Column {
         if (!nodeData || selectionMode || cutPendingMode) {
             return
         }
-        if (autoDelete) {
+        if (deletesOnCompletion) {
             deleteRemorse.execute(
                 content,
                 qsTr("Deleting"),
@@ -64,7 +68,7 @@ Column {
                 width: 64 * Theme.pixelRatio
                 height: width
                 source: "image://theme/icon-m-delete"
-                visible: content.autoDelete
+                visible: content.deletesOnCompletion
             }
 
             Rectangle {
@@ -80,7 +84,7 @@ Column {
                 border.color: content.isChecked
                               ? "#4CAF50"
                               : Theme.secondaryHighlightColor
-                visible: !content.autoDelete
+                visible: !content.deletesOnCompletion
 
                 Text {
                     anchors.centerIn: parent

@@ -55,6 +55,7 @@ DISTFILES += \
     qml/node-types/calc/CalcForm.qml \
     qml/node-types/calc/CalcRowContent.qml \
     qml/node-types/check/CheckForm.qml \
+    qml/node-types/check/CheckCompletionAction.js \
     qml/node-types/check/CheckRowContent.qml \
     qml/node-types/check/CheckSettings.qml \
     qml/pages/AddNodePage.qml \

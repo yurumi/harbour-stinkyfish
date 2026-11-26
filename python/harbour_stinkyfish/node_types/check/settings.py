@@ -3,9 +3,20 @@
 from typing import Any, Dict, List, Tuple
 
 
-DEFAULT_SETTINGS: Dict[str, bool] = {
-    'auto_delete_default': True,
-    'move_to_end_default': True,
+KEEP_IN_PLACE = 'keep'
+MOVE_TO_END = 'move_to_end'
+DELETE = 'delete'
+COMPLETION_ACTIONS: Tuple[str, ...] = (
+    KEEP_IN_PLACE,
+    MOVE_TO_END,
+    DELETE,
+)
+OBSOLETE_SETTINGS_KEYS: Tuple[str, ...] = (
+    'auto_delete_default',
+    'move_to_end_default',
+)
+DEFAULT_SETTINGS: Dict[str, str] = {
+    'completion_action_default': DELETE,
 }
 
 
@@ -16,12 +27,13 @@ def normalize_settings(values: Any) -> Tuple[Dict[str, Any], List[str]]:
     if not isinstance(values, dict):
         warnings.append('Stored CHECK settings were not an object; defaults were used.')
 
-    for key, default in DEFAULT_SETTINGS.items():
-        value = normalized.get(key, default)
-        if type(value) is not bool:
-            warnings.append(f'Invalid CHECK preference "{key}"; its default was used.')
-            value = default
-        normalized[key] = value
+    key = 'completion_action_default'
+    default = DEFAULT_SETTINGS[key]
+    value = normalized.get(key, default)
+    if not isinstance(value, str) or value not in COMPLETION_ACTIONS:
+        warnings.append(f'Invalid CHECK preference "{key}"; its default was used.')
+        value = default
+    normalized[key] = value
     return normalized, warnings
 
 
@@ -30,7 +42,11 @@ def validate_settings_update(values: Any) -> Dict[str, Any]:
     if not isinstance(values, dict):
         raise ValueError('CHECK settings must be an object')
 
-    for key in DEFAULT_SETTINGS:
-        if key in values and type(values[key]) is not bool:
-            raise ValueError(f'CHECK preference "{key}" must be a boolean')
+    key = 'completion_action_default'
+    if key in values and (
+        not isinstance(values[key], str)
+        or values[key] not in COMPLETION_ACTIONS
+    ):
+        choices = ', '.join(COMPLETION_ACTIONS)
+        raise ValueError(f'CHECK preference "{key}" must be one of: {choices}')
     return dict(values)

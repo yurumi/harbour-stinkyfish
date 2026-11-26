@@ -149,16 +149,14 @@ def test_check_create_and_update_results_are_returned_to_qml(entry_point):
         0,
         'Buy milk',
         'Oat milk',
-        auto_delete=False,
-        move_to_end=True,
+        completion_action='move_to_end',
     )
 
     update_result = entry_point.update_check(
         create_result['node_id'],
         'Buy oat milk',
         '',
-        auto_delete=True,
-        move_to_end=False,
+        completion_action='delete',
     )
 
     assert create_result == {'success': True, 'node_id': 1}
@@ -169,18 +167,21 @@ def test_check_create_and_update_results_are_returned_to_qml(entry_point):
     assert check['description'] == ''
     assert check['payload'] == {
         'is_checked': False,
-        'auto_delete': True,
-        'move_to_end': False,
+        'completion_action': 'delete',
     }
 
 
 def test_check_checked_state_is_set_through_qml_entry_point(entry_point):
-    create_result = entry_point.create_check(0, 'Buy milk', '')
+    create_result = entry_point.create_check(
+        0,
+        'Buy milk',
+        '',
+        completion_action='keep',
+    )
     check_id = create_result['node_id']
     assert entry_point.node_by_id(check_id)['payload'] == {
         'is_checked': False,
-        'auto_delete': True,
-        'move_to_end': True,
+        'completion_action': 'keep',
     }
 
     checked_result = entry_point.set_check_state(check_id, True)
@@ -194,27 +195,46 @@ def test_check_checked_state_is_set_through_qml_entry_point(entry_point):
     assert check['payload']['is_checked'] is False
 
 
+def test_delete_completion_action_takes_precedence_over_move_to_end(entry_point):
+    first_id = entry_point.create_note(0, 'First', '')['node_id']
+    create_result = entry_point.create_check(0, 'Delete me', '')
+    check_id = create_result['node_id']
+    last_id = entry_point.create_note(0, 'Last', '')['node_id']
+    before = [node['id'] for node in entry_point.children_of(0)]
+    assert entry_point.node_by_id(check_id)['payload']['completion_action'] == 'delete'
+
+    result = entry_point.set_check_state(check_id, True)
+
+    assert result == {
+        'success': False,
+        'error': 'CHECK is configured to be deleted when checked',
+    }
+    assert before == [first_id, check_id, last_id]
+    assert [node['id'] for node in entry_point.children_of(0)] == before
+    assert entry_point.node_by_id(check_id)['payload'] == {
+        'is_checked': False,
+        'completion_action': 'delete',
+    }
+
+
 def test_node_type_settings_use_persistent_check_defaults(entry_point):
     defaults = entry_point.read_node_type_settings('CHECK')
     write_result = entry_point.write_node_type_settings('CHECK', {
-        'auto_delete_default': False,
-        'move_to_end_default': True,
+        'completion_action_default': 'move_to_end',
     })
     create_result = entry_point.create_check(0, 'Use saved defaults', '')
 
     assert defaults == {
         'success': True,
         'settings': {
-            'auto_delete_default': True,
-            'move_to_end_default': True,
+            'completion_action_default': 'delete',
         },
         'warning': '',
     }
     assert write_result == {'success': True}
     assert entry_point.node_by_id(create_result['node_id'])['payload'] == {
         'is_checked': False,
-        'auto_delete': False,
-        'move_to_end': True,
+        'completion_action': 'move_to_end',
     }
 
 
@@ -222,7 +242,7 @@ def test_unregistered_or_unconfigured_node_type_settings_fail(entry_point):
     assert entry_point.read_node_type_settings('FUTURE_TYPE')['success'] is False
     assert entry_point.read_node_type_settings('NOTE')['success'] is False
     assert entry_point.write_node_type_settings(
-        'CHECK', {'auto_delete_default': 'yes'}
+        'CHECK', {'completion_action_default': 'unsupported'}
     )['success'] is False
 
 

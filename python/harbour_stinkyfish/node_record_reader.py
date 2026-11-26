@@ -57,7 +57,7 @@ _NODE_PAYLOAD_SPECS: Dict[str, NodePayloadSpec] = {
     CHECK_NODE_TYPE: NodePayloadSpec(
         'NodeDataCheck',
         'check_data',
-        ('is_checked', 'auto_delete', 'move_to_end'),
+        ('is_checked', 'completion_action'),
         enrich_check_payload,
     ),
 }

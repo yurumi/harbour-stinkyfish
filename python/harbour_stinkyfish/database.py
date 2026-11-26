@@ -62,16 +62,47 @@ def initialize_database(database_path: Path) -> None:
                 'value TEXT, '
                 'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
             )
-            connection.execute(
-                'CREATE TABLE IF NOT EXISTS NodeDataCheck ('
-                'refId INTEGER NOT NULL, '
-                'is_checked INTEGER NOT NULL DEFAULT 0, '
-                'auto_delete INTEGER NOT NULL, '
-                'move_to_end INTEGER NOT NULL, '
-                'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
-            )
+            _ensure_check_table(connection)
     finally:
         connection.close()
+
+
+def _ensure_check_table(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        'CREATE TABLE IF NOT EXISTS NodeDataCheck ('
+        'refId INTEGER NOT NULL, '
+        'is_checked INTEGER NOT NULL DEFAULT 0, '
+        "completion_action TEXT NOT NULL DEFAULT 'keep' "
+        "CHECK(completion_action IN ('keep', 'move_to_end', 'delete')), "
+        'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
+    )
+    columns = {
+        row[1]
+        for row in connection.execute('PRAGMA table_info(NodeDataCheck)')
+    }
+    if 'completion_action' in columns and not {
+        'auto_delete', 'move_to_end'
+    }.intersection(columns):
+        return
+
+    checked_value = 'is_checked' if 'is_checked' in columns else '0'
+    connection.execute(
+        'CREATE TABLE NodeDataCheck_replacement ('
+        'refId INTEGER NOT NULL, '
+        'is_checked INTEGER NOT NULL DEFAULT 0, '
+        "completion_action TEXT NOT NULL DEFAULT 'keep' "
+        "CHECK(completion_action IN ('keep', 'move_to_end', 'delete')), "
+        'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
+    )
+    connection.execute(
+        'INSERT INTO NodeDataCheck_replacement '
+        '(refId, is_checked, completion_action) '
+        f'SELECT refId, {checked_value}, \'keep\' FROM NodeDataCheck'
+    )
+    connection.execute('DROP TABLE NodeDataCheck')
+    connection.execute(
+        'ALTER TABLE NodeDataCheck_replacement RENAME TO NodeDataCheck'
+    )
 
 
 def open_database(

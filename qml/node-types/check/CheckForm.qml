@@ -1,13 +1,14 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 
+import "CheckCompletionAction.js" as CheckCompletionAction
+
 Column {
     id: checkForm
 
     readonly property bool isValid: true
     property var typeDefaults: ({
-        'auto_delete_default': true,
-        'move_to_end_default': true
+        'completion_action_default': CheckCompletionAction.DELETE
     })
 
     width: parent ? parent.width : 0
@@ -18,10 +19,12 @@ Column {
             return
         }
         var payload = nodeData.payload ? nodeData.payload : ({})
-        autoDeleteSwitch.checked = typeof payload.auto_delete === 'boolean'
-                ? payload.auto_delete : typeDefaults.auto_delete_default
-        moveToEndSwitch.checked = typeof payload.move_to_end === 'boolean'
-                ? payload.move_to_end : typeDefaults.move_to_end_default
+        var action = payload.completion_action
+                ? payload.completion_action : typeDefaults.completion_action_default
+        var actionIndex = CheckCompletionAction.indexOf(action)
+        completionActionCombo.currentIndex = actionIndex >= 0
+                ? actionIndex
+                : CheckCompletionAction.indexOf(typeDefaults.completion_action_default)
     }
 
     function loadDefaults() {
@@ -29,8 +32,9 @@ Column {
         if (!result || result.success !== true) {
             Notices.show(result && result.error ? result.error : qsTr('Settings unavailable'))
             return {
-                'auto_delete_default': autoDeleteSwitch.checked,
-                'move_to_end_default': moveToEndSwitch.checked
+                'completion_action_default': CheckCompletionAction.valueAt(
+                    completionActionCombo.currentIndex
+                )
             }
         }
         if (result.warning) {
@@ -41,8 +45,9 @@ Column {
 
     Component.onCompleted: {
         typeDefaults = loadDefaults()
-        autoDeleteSwitch.checked = typeDefaults.auto_delete_default
-        moveToEndSwitch.checked = typeDefaults.move_to_end_default
+        completionActionCombo.currentIndex = CheckCompletionAction.indexOf(
+                    typeDefaults.completion_action_default
+                )
     }
 
     function createNode(parentNodeId, title, description) {
@@ -50,8 +55,7 @@ Column {
                     parentNodeId,
                     title,
                     description,
-                    autoDeleteSwitch.checked,
-                    moveToEndSwitch.checked
+                    CheckCompletionAction.valueAt(completionActionCombo.currentIndex)
                 )
     }
 
@@ -60,22 +64,25 @@ Column {
                     nodeId,
                     title,
                     description,
-                    autoDeleteSwitch.checked,
-                    moveToEndSwitch.checked
+                    CheckCompletionAction.valueAt(completionActionCombo.currentIndex)
                 )
     }
 
-    TextSwitch {
-        id: autoDeleteSwitch
-        text: qsTr('Delete when checked')
-        description: qsTr('Delete this CHECK and its children after the undo period.')
-        checked: checkForm.typeDefaults.auto_delete_default
-    }
+    ComboBox {
+        id: completionActionCombo
+        width: parent.width
+        label: qsTr("When checked")
+        description: qsTr(
+                         "Choose what happens when completed. Delete removes this CHECK and its children after the undo period."
+                     )
+        currentIndex: CheckCompletionAction.indexOf(
+                          checkForm.typeDefaults.completion_action_default
+                      )
 
-    TextSwitch {
-        id: moveToEndSwitch
-        text: qsTr('Move to end when checked')
-        description: qsTr('Move this CHECK to the end of its sibling list when checked.')
-        checked: checkForm.typeDefaults.move_to_end_default
+        menu: ContextMenu {
+            MenuItem { text: qsTr("Keep in place") }
+            MenuItem { text: qsTr("Move to end") }
+            MenuItem { text: qsTr("Delete") }
+        }
     }
 }

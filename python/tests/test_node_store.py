@@ -656,8 +656,7 @@ def test_delete_nodes_removes_mixed_type_descendants_and_typed_data(tmp_path):
         root_id,
         'CHECK child',
         '',
-        auto_delete=False,
-        move_to_end=False,
+        completion_action='keep',
     )
     with sqlite3.connect(database_path) as connection:
         calc_cursor = connection.execute(
@@ -703,8 +702,7 @@ def test_check_completion_moves_to_end_once_and_keeps_order_when_unchecked(tmp_p
         0,
         'Complete me',
         '',
-        auto_delete=False,
-        move_to_end=True,
+        completion_action='move_to_end',
     )
     last_id = NoteStore(database_path).create(0, 'Last', '')
 
@@ -715,6 +713,56 @@ def test_check_completion_moves_to_end_once_and_keeps_order_when_unchecked(tmp_p
 
     assert checked_order == [first_id, last_id, check_id]
     assert unchecked_order == checked_order
+
+
+def test_check_schema_replaces_old_options_without_mapping_them(tmp_path):
+    database_path = tmp_path / 'legacy-checks.sqlite'
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            'CREATE TABLE NodeMetaData ('
+            'id INTEGER PRIMARY KEY, parentId INTEGER, position INTEGER, '
+            'type TEXT, title TEXT, description TEXT, priority INTEGER, '
+            'due_date DATETIME, mode INTEGER)'
+        )
+        connection.execute(
+            'CREATE TABLE NodeDataCheck ('
+            'refId INTEGER NOT NULL, is_checked INTEGER NOT NULL DEFAULT 0, '
+            'auto_delete INTEGER NOT NULL, move_to_end INTEGER NOT NULL)'
+        )
+        connection.execute(
+            'INSERT INTO NodeMetaData '
+            '(id, parentId, position, type, title, description) '
+            "VALUES (1, 0, 0, 'CHECK', 'Legacy CHECK', '')"
+        )
+        connection.execute(
+            'INSERT INTO NodeDataCheck '
+            '(refId, is_checked, auto_delete, move_to_end) VALUES (1, 1, 1, 1)'
+        )
+
+    store = NodeStore(database_path)
+    legacy_check = store.node_by_id(1)
+    new_check_id = CheckStore(database_path).create(
+        0,
+        'New CHECK',
+        '',
+        completion_action='delete',
+    )
+    with sqlite3.connect(database_path) as connection:
+        columns = {
+            row[1]
+            for row in connection.execute('PRAGMA table_info(NodeDataCheck)')
+        }
+
+    assert legacy_check['payload'] == {
+        'is_checked': True,
+        'completion_action': 'keep',
+    }
+    assert store.node_by_id(new_check_id)['payload'] == {
+        'is_checked': False,
+        'completion_action': 'delete',
+    }
+    assert 'auto_delete' not in columns
+    assert 'move_to_end' not in columns
 
 
 def test_delete_nodes_removes_normalized_subtrees_from_multiple_parents(tmp_path):
@@ -1303,8 +1351,7 @@ def test_existing_database_keeps_note_and_todo_data(tmp_path):
         7,
         'New CHECK',
         'Added after upgrade',
-        auto_delete=False,
-        move_to_end=True,
+        completion_action='move_to_end',
     )
     children = store.children_of(7)
     with sqlite3.connect(database_path) as connection:
@@ -1318,8 +1365,7 @@ def test_existing_database_keeps_note_and_todo_data(tmp_path):
     ]
     assert children[2]['payload'] == {
         'is_checked': False,
-        'auto_delete': False,
-        'move_to_end': True,
+        'completion_action': 'move_to_end',
     }
     assert note_data == [(11,)]
     assert todo_data == [(12, 3)]
