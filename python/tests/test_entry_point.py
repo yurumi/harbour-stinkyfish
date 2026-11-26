@@ -195,6 +195,22 @@ def test_check_checked_state_is_set_through_qml_entry_point(entry_point):
     assert check['payload']['is_checked'] is False
 
 
+def test_check_create_returns_validation_error_for_invalid_action(entry_point):
+    result = entry_point.create_check(
+        0,
+        'Invalid CHECK',
+        '',
+        completion_action='unsupported',
+    )
+
+    assert result == {
+        'success': False,
+        'error': (
+            'CHECK completion_action must be one of: keep, move_to_end, delete'
+        ),
+    }
+
+
 def test_delete_completion_action_takes_precedence_over_move_to_end(entry_point):
     first_id = entry_point.create_note(0, 'First', '')['node_id']
     create_result = entry_point.create_check(0, 'Delete me', '')

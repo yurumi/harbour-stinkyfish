@@ -65,18 +65,12 @@ Column {
         text: qsTr("CHECK")
     }
 
-    ComboBox {
+    CheckCompletionActionComboBox {
         id: completionActionCombo
         width: parent.width
         label: qsTr("When checked")
         description: qsTr("Changes apply only to newly created CHECKs.")
-        currentIndex: CheckCompletionAction.indexOf(CheckCompletionAction.DELETE)
+        currentIndex: CheckCompletionAction.indexOf(CheckCompletionAction.DEFAULT)
         onCurrentIndexChanged: checkSettings.saveSettings()
-
-        menu: ContextMenu {
-            MenuItem { text: qsTr("Keep in place") }
-            MenuItem { text: qsTr("Move to end") }
-            MenuItem { text: qsTr("Delete") }
-        }
     }
 }

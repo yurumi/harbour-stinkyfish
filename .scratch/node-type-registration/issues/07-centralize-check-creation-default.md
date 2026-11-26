@@ -1,6 +1,6 @@
 # Centralize CHECK creation default resolution
 
-Status: ready-for-agent
+Status: implemented
 
 ## Goal
 
@@ -17,3 +17,9 @@ creation paths, rather than repeating a fallback in the entry point and store.
   explicit actions.
 
 ## Comments
+
+- CHECK creation now resolves omitted actions in `CheckStore.create()` from the
+  registered CHECK settings; the entry point passes omitted actions through.
+  Tests cover configured and explicit actions through the entry point and
+  direct store, plus invalid-action errors. Validation: 145 Python tests passed;
+  `git diff --check` passed.

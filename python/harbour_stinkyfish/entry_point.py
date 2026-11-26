@@ -218,23 +218,15 @@ def create_check(
     completion_action: str | None = None,
 ) -> Dict[str, Any]:
     """Create a CHECK node and return its ID to QML."""
-    resolved_action = _check_creation_action(completion_action)
     return _call_with_qml_result(
         lambda: check_store.create(
             parent_id,
             title,
             description,
-            resolved_action,
+            completion_action,
         ),
         result_key='node_id',
     )
-
-
-def _check_creation_action(completion_action: str | None) -> str:
-    if completion_action is not None:
-        return completion_action
-    defaults = read_node_type_settings('CHECK').get('settings', {})
-    return defaults.get('completion_action_default', 'delete')
 
 
 def update_note(

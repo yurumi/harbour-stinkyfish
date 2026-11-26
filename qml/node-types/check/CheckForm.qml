@@ -8,7 +8,7 @@ Column {
 
     readonly property bool isValid: true
     property var typeDefaults: ({
-        'completion_action_default': CheckCompletionAction.DELETE
+        'completion_action_default': CheckCompletionAction.DEFAULT
     })
 
     width: parent ? parent.width : 0
@@ -68,7 +68,7 @@ Column {
                 )
     }
 
-    ComboBox {
+    CheckCompletionActionComboBox {
         id: completionActionCombo
         width: parent.width
         label: qsTr("When checked")
@@ -76,13 +76,7 @@ Column {
                          "Choose what happens when completed. Delete removes this CHECK and its children after the undo period."
                      )
         currentIndex: CheckCompletionAction.indexOf(
-                          checkForm.typeDefaults.completion_action_default
-                      )
-
-        menu: ContextMenu {
-            MenuItem { text: qsTr("Keep in place") }
-            MenuItem { text: qsTr("Move to end") }
-            MenuItem { text: qsTr("Delete") }
-        }
+                           checkForm.typeDefaults.completion_action_default
+                       )
     }
 }

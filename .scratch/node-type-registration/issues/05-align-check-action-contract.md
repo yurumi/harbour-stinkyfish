@@ -1,6 +1,6 @@
 # Align CHECK completion-action contract
 
-Status: ready-for-agent
+Status: implemented
 
 ## Goal
 
@@ -20,3 +20,8 @@ per-CHECK form and global settings UI.
   mapped.
 
 ## Comments
+
+- Implemented shared Python/SQLite/QML CHECK action values and the `delete`
+  default, consolidated both QML menus into one selector, and added contract and
+  store-default regression tests. Validation: 144 Python tests passed;
+  `git diff --check` passed.

@@ -14,6 +14,7 @@ from harbour_stinkyfish.node_types.check.store import CheckStore
 from harbour_stinkyfish.node_types.calc.store import CalcStore
 from harbour_stinkyfish.node_types.note.store import NoteStore
 from harbour_stinkyfish.node_types.todo.store import TodoStore
+from harbour_stinkyfish.settings_store import SettingsStore
 
 
 def test_registered_types_declare_typed_payload_specs():
@@ -809,6 +810,36 @@ def test_check_completion_moves_to_end_once_and_keeps_order_when_unchecked(tmp_p
 
     assert checked_order == [first_id, last_id, check_id]
     assert unchecked_order == checked_order
+
+
+def test_check_store_uses_registered_default_and_honors_explicit_action(tmp_path):
+    database_path = tmp_path / 'check-default.sqlite'
+    settings_store = SettingsStore(tmp_path / 'settings.json')
+    settings_store.update_namespace('CHECK', {
+        'completion_action_default': 'move_to_end',
+    })
+    node_store = NodeStore(database_path)
+    check_store = CheckStore(database_path, settings_store)
+
+    default_id = check_store.create(0, 'Configured default', '')
+    explicit_id = check_store.create(
+        0,
+        'Explicit action',
+        '',
+        completion_action='keep',
+    )
+
+    assert node_store.node_by_id(default_id)['payload']['completion_action'] == (
+        'move_to_end'
+    )
+    assert node_store.node_by_id(explicit_id)['payload']['completion_action'] == 'keep'
+    with pytest.raises(ValueError, match='must be one of'):
+        check_store.create(
+            0,
+            'Invalid action',
+            '',
+            completion_action='unsupported',
+        )
 
 
 def test_check_schema_replaces_old_options_without_mapping_them(tmp_path):

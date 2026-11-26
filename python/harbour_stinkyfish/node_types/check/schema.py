@@ -2,9 +2,14 @@
 
 import sqlite3
 
+from harbour_stinkyfish.node_types.check.settings import (
+    COMPLETION_ACTIONS,
+    DEFAULT_COMPLETION_ACTION,
+)
+
 
 TYPED_DATA_TABLE = 'NodeDataCheck'
-_ALLOWED_ACTIONS_SQL = "'keep', 'move_to_end', 'delete'"
+_ALLOWED_ACTIONS_SQL = ', '.join(f"'{action}'" for action in COMPLETION_ACTIONS)
 _LEGACY_ACTION_COLUMNS = {'auto_delete', 'move_to_end'}
 
 
@@ -21,7 +26,7 @@ def _create_table_sql(table_name: str, if_not_exists: bool = False) -> str:
         f'CREATE TABLE {if_not_exists_sql}{table_name} ('
         'refId INTEGER NOT NULL, '
         'is_checked INTEGER NOT NULL DEFAULT 0, '
-        "completion_action TEXT NOT NULL DEFAULT 'keep' "
+        f"completion_action TEXT NOT NULL DEFAULT '{DEFAULT_COMPLETION_ACTION}' "
         f'CHECK(completion_action IN ({_ALLOWED_ACTIONS_SQL})), '
         'FOREIGN KEY(refId) REFERENCES NodeMetaData(id) ON DELETE CASCADE)'
     )

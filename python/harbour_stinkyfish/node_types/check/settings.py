@@ -6,13 +6,14 @@ from typing import Any, Dict, List, Tuple
 KEEP_IN_PLACE = 'keep'
 MOVE_TO_END = 'move_to_end'
 DELETE = 'delete'
+DEFAULT_COMPLETION_ACTION = DELETE
 COMPLETION_ACTIONS: Tuple[str, ...] = (
     KEEP_IN_PLACE,
     MOVE_TO_END,
     DELETE,
 )
 DEFAULT_SETTINGS: Dict[str, str] = {
-    'completion_action_default': DELETE,
+    'completion_action_default': DEFAULT_COMPLETION_ACTION,
 }
 
 

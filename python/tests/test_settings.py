@@ -1,6 +1,7 @@
 import json
-from pathlib import Path
 import re
+import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -11,7 +12,12 @@ from harbour_stinkyfish.node_types.registry import (
     read_type_settings,
     write_type_settings,
 )
-from harbour_stinkyfish.node_types.check.settings import COMPLETION_ACTIONS
+from harbour_stinkyfish.node_types.check.schema import initialize_schema
+from harbour_stinkyfish.node_types.check.settings import (
+    COMPLETION_ACTIONS,
+    DEFAULT_COMPLETION_ACTION,
+    DEFAULT_SETTINGS,
+)
 from harbour_stinkyfish.settings_store import SettingsStore
 
 
@@ -172,15 +178,69 @@ def test_python_and_qml_node_type_catalogs_match():
     )
 
 
-def test_python_and_qml_check_completion_actions_match():
-    qml_path = (
-        Path(__file__).resolve().parents[2]
-        / 'qml/node-types/check/CheckCompletionAction.js'
+def test_check_completion_action_contract_matches_python_sql_and_qml():
+    check_root = Path(__file__).resolve().parents[2] / 'qml/node-types/check'
+    action_source = (check_root / 'CheckCompletionAction.js').read_text(
+        encoding='utf-8',
     )
-    source = qml_path.read_text(encoding='utf-8')
-    qml_actions = tuple(re.findall(r'var \w+ = "([a-z_]+)"', source))
+    qml_constants = dict(
+        re.findall(r'var (\w+) = "([a-z_]+)"', action_source)
+    )
+    qml_actions = tuple(
+        qml_constants[name]
+        for name in ('KEEP_IN_PLACE', 'MOVE_TO_END', 'DELETE')
+    )
+    values_match = re.search(r'var values = \[([^\]]+)\]', action_source)
+    assert values_match is not None
+    qml_value_names = re.findall(r'[A-Z_]+', values_match.group(1))
 
+    assert COMPLETION_ACTIONS == ('keep', 'move_to_end', 'delete')
     assert qml_actions == COMPLETION_ACTIONS
+    assert tuple(
+        qml_constants[name] for name in qml_value_names
+    ) == COMPLETION_ACTIONS
+    default_match = re.search(r'var DEFAULT = (\w+)', action_source)
+    assert default_match is not None
+    assert qml_constants[default_match.group(1)] == DEFAULT_COMPLETION_ACTION
+    assert DEFAULT_SETTINGS['completion_action_default'] == 'delete'
+    assert DEFAULT_COMPLETION_ACTION == 'delete'
+
+    with sqlite3.connect(':memory:') as connection:
+        initialize_schema(connection)
+        check_schema = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'NodeDataCheck'"
+        ).fetchone()[0]
+    sql_actions_match = re.search(
+        r'CHECK\s*\(completion_action IN \(([^)]*)\)\)', check_schema,
+    )
+    sql_default_match = re.search(
+        r"completion_action TEXT NOT NULL DEFAULT '([^']+)'", check_schema,
+    )
+    assert sql_actions_match is not None
+    assert sql_default_match is not None
+    assert tuple(re.findall(r"'([^']+)'", sql_actions_match.group(1))) == (
+        COMPLETION_ACTIONS
+    )
+    assert sql_default_match.group(1) == DEFAULT_COMPLETION_ACTION
+
+    selector_sources = [
+        (check_root / 'CheckForm.qml').read_text(encoding='utf-8'),
+        (check_root / 'CheckSettings.qml').read_text(encoding='utf-8'),
+    ]
+    assert all(
+        'CheckCompletionActionComboBox {' in source
+        and 'MenuItem {' not in source
+        and 'CheckCompletionAction.DEFAULT' in source
+        for source in selector_sources
+    )
+    selector_source = (
+        check_root / 'CheckCompletionActionComboBox.qml'
+    ).read_text(encoding='utf-8')
+    menu_labels = tuple(
+        re.findall(r'MenuItem \{ text: qsTr\("([^"]+)"\) \}', selector_source)
+    )
+    assert menu_labels == ('Keep in place', 'Move to end', 'Delete')
 
 
 def test_check_settings_label_matches_check_form():

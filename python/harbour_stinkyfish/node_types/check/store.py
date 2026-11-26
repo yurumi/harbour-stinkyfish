@@ -8,10 +8,11 @@ from harbour_stinkyfish.database import open_database
 from harbour_stinkyfish.node_types.check.settings import (
     COMPLETION_ACTIONS,
     DELETE,
-    DEFAULT_SETTINGS,
     MOVE_TO_END,
+    normalize_settings,
 )
 from harbour_stinkyfish.node_writer import NodeMetadata, NodeWriter
+from harbour_stinkyfish.settings_store import SettingsStore
 
 
 CHECK_NODE_TYPE = 'CHECK'
@@ -39,9 +40,16 @@ def enrich_check_payload(
 
 
 class CheckStore:
-    def __init__(self, database_path: str | Path) -> None:
+    def __init__(
+        self,
+        database_path: str | Path,
+        settings_store: SettingsStore | None = None,
+    ) -> None:
         self.database_path = Path(database_path)
         self.writer = NodeWriter(database_path)
+        self.settings_store = (
+            settings_store if settings_store is not None else SettingsStore()
+        )
 
     def create(
         self,
@@ -50,8 +58,7 @@ class CheckStore:
         description: str,
         completion_action: str | None = None,
     ) -> int:
-        if completion_action is None:
-            completion_action = DEFAULT_SETTINGS['completion_action_default']
+        completion_action = self._resolve_completion_action(completion_action)
         _validate_completion_action(completion_action)
         metadata = NodeMetadata(
             parent_id=parent_id,
@@ -67,6 +74,13 @@ class CheckStore:
                 completion_action,
             ),
         )
+
+    def _resolve_completion_action(self, completion_action: str | None) -> str:
+        if completion_action is not None:
+            return completion_action
+        settings, _ = self.settings_store.read_namespace(CHECK_NODE_TYPE)
+        normalized_settings, _ = normalize_settings(settings)
+        return normalized_settings['completion_action_default']
 
     def update(
         self,
