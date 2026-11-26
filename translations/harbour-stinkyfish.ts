@@ -147,7 +147,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Default for new CHECKs</source>
+        <source>When checked</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

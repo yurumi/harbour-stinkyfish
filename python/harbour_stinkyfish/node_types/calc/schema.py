@@ -3,9 +3,12 @@
 import sqlite3
 
 
+TYPED_DATA_TABLE = 'NodeDataCalc'
+
+
 def initialize_schema(connection: sqlite3.Connection) -> None:
     connection.execute(
-        'CREATE TABLE IF NOT EXISTS NodeDataCalc ('
+        f'CREATE TABLE IF NOT EXISTS {TYPED_DATA_TABLE} ('
         'refId INTEGER NOT NULL, '
         'operator TEXT, '
         'value TEXT, '

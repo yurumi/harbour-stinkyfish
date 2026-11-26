@@ -68,7 +68,7 @@ Column {
     ComboBox {
         id: completionActionCombo
         width: parent.width
-        label: qsTr("Default for new CHECKs")
+        label: qsTr("When checked")
         description: qsTr("Changes apply only to newly created CHECKs.")
         currentIndex: CheckCompletionAction.indexOf(CheckCompletionAction.DELETE)
         onCurrentIndexChanged: checkSettings.saveSettings()

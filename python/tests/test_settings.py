@@ -181,3 +181,20 @@ def test_python_and_qml_check_completion_actions_match():
     qml_actions = tuple(re.findall(r'var \w+ = "([a-z_]+)"', source))
 
     assert qml_actions == COMPLETION_ACTIONS
+
+
+def test_check_settings_label_matches_check_form():
+    qml_root = Path(__file__).resolve().parents[2] / 'qml'
+    label_pattern = r'label:\s*qsTr\("([^"]+)"\)'
+    form_label = re.search(
+        label_pattern,
+        (qml_root / 'node-types/check/CheckForm.qml').read_text(encoding='utf-8'),
+    )
+    settings_label = re.search(
+        label_pattern,
+        (qml_root / 'node-types/check/CheckSettings.qml').read_text(encoding='utf-8'),
+    )
+
+    assert form_label is not None
+    assert settings_label is not None
+    assert settings_label.group(1) == form_label.group(1)

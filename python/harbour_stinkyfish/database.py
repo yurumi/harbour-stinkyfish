@@ -3,18 +3,9 @@
 import os
 from pathlib import Path
 import sqlite3
-from typing import Tuple
 
 from harbour_stinkyfish.node_types.schema_registry import (
     initialize_node_type_schemas,
-)
-
-
-TYPED_DATA_TABLES: Tuple[str, ...] = (
-    'NodeDataNote',
-    'NodeDataTodo',
-    'NodeDataCalc',
-    'NodeDataCheck',
 )
 
 

@@ -4,10 +4,31 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
+from harbour_stinkyfish.node_types.payload import NodePayloadSpec
+
+# CALC-type
+from harbour_stinkyfish.node_types.calc.payload import (
+    PAYLOAD_SPEC as CALC_PAYLOAD_SPEC,
+)
 from harbour_stinkyfish.node_types.calc.store import CalcStore
+
+# CHECK-type
 from harbour_stinkyfish.node_types.check import settings as check_settings
+from harbour_stinkyfish.node_types.check.payload import (
+    PAYLOAD_SPEC as CHECK_PAYLOAD_SPEC,
+)
 from harbour_stinkyfish.node_types.check.store import CHECK_NODE_TYPE, CheckStore
+
+# NOTE-type
+from harbour_stinkyfish.node_types.note.schema import (
+    TYPED_DATA_TABLE as NOTE_TYPED_DATA_TABLE,
+)
 from harbour_stinkyfish.node_types.note.store import NoteStore
+
+# TODO-type
+from harbour_stinkyfish.node_types.todo.payload import (
+    PAYLOAD_SPEC as TODO_PAYLOAD_SPEC,
+)
 from harbour_stinkyfish.node_types.todo.store import TodoStore
 
 
@@ -15,14 +36,34 @@ from harbour_stinkyfish.node_types.todo.store import TodoStore
 class NodeTypeDefinition:
     type_id: str
     store_type: Any
+    payload_spec: NodePayloadSpec | None
     settings_module: Any | None = None
+    typed_data_table: str | None = None
 
 
 NODE_TYPE_DEFINITIONS: Tuple[NodeTypeDefinition, ...] = (
-    NodeTypeDefinition('NOTE', NoteStore),
-    NodeTypeDefinition('TODO', TodoStore),
-    NodeTypeDefinition('CALC', CalcStore),
-    NodeTypeDefinition(CHECK_NODE_TYPE, CheckStore, check_settings),
+    NodeTypeDefinition(
+        'NOTE', NoteStore, None, typed_data_table=NOTE_TYPED_DATA_TABLE
+    ),
+    NodeTypeDefinition(
+        'TODO',
+        TodoStore,
+        TODO_PAYLOAD_SPEC,
+        typed_data_table=TODO_PAYLOAD_SPEC.table,
+    ),
+    NodeTypeDefinition(
+        'CALC',
+        CalcStore,
+        CALC_PAYLOAD_SPEC,
+        typed_data_table=CALC_PAYLOAD_SPEC.table,
+    ),
+    NodeTypeDefinition(
+        CHECK_NODE_TYPE,
+        CheckStore,
+        CHECK_PAYLOAD_SPEC,
+        settings_module=check_settings,
+        typed_data_table=CHECK_PAYLOAD_SPEC.table,
+    ),
 )
 NODE_TYPE_IDS: Tuple[str, ...] = tuple(
     definition.type_id for definition in NODE_TYPE_DEFINITIONS

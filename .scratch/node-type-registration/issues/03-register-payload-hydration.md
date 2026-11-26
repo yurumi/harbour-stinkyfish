@@ -1,6 +1,6 @@
 # Register typed payload hydration
 
-Status: ready-for-agent
+Status: implemented
 
 ## Goal
 

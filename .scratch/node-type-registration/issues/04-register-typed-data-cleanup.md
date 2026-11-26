@@ -1,6 +1,6 @@
 # Derive typed-data cleanup from registration
 
-Status: ready-for-agent
+Status: implemented
 
 ## Goal
 

@@ -3,13 +3,13 @@
 import sqlite3
 
 
-_CHECK_TABLE = 'NodeDataCheck'
+TYPED_DATA_TABLE = 'NodeDataCheck'
 _ALLOWED_ACTIONS_SQL = "'keep', 'move_to_end', 'delete'"
 _LEGACY_ACTION_COLUMNS = {'auto_delete', 'move_to_end'}
 
 
 def initialize_schema(connection: sqlite3.Connection) -> None:
-    connection.execute(_create_table_sql(_CHECK_TABLE, if_not_exists=True))
+    connection.execute(_create_table_sql(TYPED_DATA_TABLE, if_not_exists=True))
     if _has_current_schema(connection):
         return
     _migrate_table(connection)
@@ -30,11 +30,13 @@ def _create_table_sql(table_name: str, if_not_exists: bool = False) -> str:
 def _has_current_schema(connection: sqlite3.Connection) -> bool:
     row = connection.execute(
         "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
-        (_CHECK_TABLE,),
+        (TYPED_DATA_TABLE,),
     ).fetchone()
     if row is None:
         return False
-    return _normalize_sql(row[0]) == _normalize_sql(_create_table_sql(_CHECK_TABLE))
+    return _normalize_sql(row[0]) == _normalize_sql(
+        _create_table_sql(TYPED_DATA_TABLE)
+    )
 
 
 def _normalize_sql(sql: str) -> str:
@@ -44,20 +46,22 @@ def _normalize_sql(sql: str) -> str:
 def _migrate_table(connection: sqlite3.Connection) -> None:
     columns = {
         row[1]
-        for row in connection.execute(f'PRAGMA table_info({_CHECK_TABLE})')
+        for row in connection.execute(f'PRAGMA table_info({TYPED_DATA_TABLE})')
     }
     checked_value = 'is_checked' if 'is_checked' in columns else '0'
     completion_action = _completion_action_expression(columns)
 
-    connection.execute(_create_table_sql(f'{_CHECK_TABLE}_replacement'))
+    replacement_table = f'{TYPED_DATA_TABLE}_replacement'
+    connection.execute(_create_table_sql(replacement_table))
     connection.execute(
-        f'INSERT INTO {_CHECK_TABLE}_replacement '
+        f'INSERT INTO {replacement_table} '
         '(refId, is_checked, completion_action) '
-        f'SELECT refId, {checked_value}, {completion_action} FROM {_CHECK_TABLE}'
+        f'SELECT refId, {checked_value}, {completion_action} '
+        f'FROM {TYPED_DATA_TABLE}'
     )
-    connection.execute(f'DROP TABLE {_CHECK_TABLE}')
+    connection.execute(f'DROP TABLE {TYPED_DATA_TABLE}')
     connection.execute(
-        f'ALTER TABLE {_CHECK_TABLE}_replacement RENAME TO {_CHECK_TABLE}'
+        f'ALTER TABLE {replacement_table} RENAME TO {TYPED_DATA_TABLE}'
     )
 
 

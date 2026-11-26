@@ -3,10 +3,35 @@ import sqlite3
 import pytest
 
 from harbour_stinkyfish.node_store import NodeStore
+from harbour_stinkyfish.node_types.registry import (
+    NODE_TYPE_DEFINITIONS,
+    definition_for_type,
+)
 from harbour_stinkyfish.node_types.check.store import CheckStore
 from harbour_stinkyfish.node_types.calc.store import CalcStore
 from harbour_stinkyfish.node_types.note.store import NoteStore
 from harbour_stinkyfish.node_types.todo.store import TodoStore
+
+
+def test_registered_types_declare_typed_payload_specs():
+    expected_specs = {
+        'NOTE': None,
+        'TODO': ('NodeDataTodo', ('status',)),
+        'CALC': ('NodeDataCalc', ('operator', 'value')),
+        'CHECK': ('NodeDataCheck', ('is_checked', 'completion_action')),
+    }
+
+    for type_id, expected_spec in expected_specs.items():
+        definition = definition_for_type(type_id)
+        payload_spec = definition.payload_spec
+        actual_spec = (
+            None
+            if payload_spec is None
+            else (payload_spec.table, payload_spec.fields)
+        )
+        assert actual_spec == expected_spec
+        if payload_spec is not None:
+            assert definition.typed_data_table == payload_spec.table
 
 
 def test_children_of_returns_all_child_types_in_position_order(tmp_path):
@@ -691,6 +716,46 @@ def test_delete_nodes_removes_mixed_type_descendants_and_typed_data(tmp_path):
         assert connection.execute('SELECT refId FROM NodeDataTodo').fetchall() == []
         assert connection.execute('SELECT refId FROM NodeDataCalc').fetchall() == []
         assert connection.execute('SELECT refId FROM NodeDataCheck').fetchall() == []
+
+
+def test_delete_nodes_cleans_typed_data_for_every_registered_type(tmp_path):
+    database_path = tmp_path / 'registered-node-data.sqlite'
+    store = NodeStore(database_path)
+    root_id = NoteStore(database_path).create(0, 'Delete registered nodes', '')
+    definitions_with_typed_data = [
+        definition
+        for definition in NODE_TYPE_DEFINITIONS
+        if definition.typed_data_table is not None
+    ]
+    registered_ids = []
+
+    with sqlite3.connect(database_path) as connection:
+        for position, definition in enumerate(definitions_with_typed_data):
+            table = definition.typed_data_table
+            assert table is not None
+            cursor = connection.execute(
+                'INSERT INTO NodeMetaData '
+                '(parentId, position, type, title, description, priority, due_date, mode) '
+                'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                (root_id, position, definition.type_id, 'Typed child', '', 0, '', 0),
+            )
+            node_id = cursor.lastrowid
+            registered_ids.append(node_id)
+            connection.execute(
+                f'INSERT INTO {table} (refId) VALUES (?)',
+                (node_id,),
+            )
+
+    store.delete_nodes(root_id)
+
+    assert all(store.node_by_id(node_id) is None for node_id in registered_ids)
+    with sqlite3.connect(database_path) as connection:
+        for definition in definitions_with_typed_data:
+            table = definition.typed_data_table
+            assert table is not None
+            assert connection.execute(
+                f'SELECT refId FROM {table}'
+            ).fetchall() == []
 
 
 def test_check_completion_moves_to_end_once_and_keeps_order_when_unchecked(tmp_path):

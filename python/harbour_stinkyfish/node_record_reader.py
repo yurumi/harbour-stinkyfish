@@ -2,31 +2,12 @@
 
 import sqlite3
 from dataclasses import asdict, dataclass
-from typing import Any, Callable, Dict, List, Tuple
+from typing import Any, Dict, List
 
-from harbour_stinkyfish.node_types.calc.store import (
-    CALC_NODE_TYPE,
-    enrich_calc_payload,
+from harbour_stinkyfish.node_types.registry import (
+    NODE_TYPE_DEFINITIONS,
+    NodeTypeDefinition,
 )
-from harbour_stinkyfish.node_types.check.store import (
-    CHECK_NODE_TYPE,
-    enrich_check_payload,
-)
-from harbour_stinkyfish.node_types.todo.store import (
-    TODO_NODE_TYPE,
-    enrich_todo_payload,
-)
-
-
-PayloadEnricher = Callable[[sqlite3.Connection, sqlite3.Row, Dict[str, Any]], None]
-
-
-@dataclass(frozen=True)
-class NodePayloadSpec:
-    table: str
-    alias: str
-    fields: Tuple[str, ...]
-    enrich_payload: PayloadEnricher | None = None
 
 
 @dataclass
@@ -47,31 +28,40 @@ class NodeRecord:
         return asdict(self)
 
 
-_NODE_PAYLOAD_SPECS: Dict[str, NodePayloadSpec] = {
-    TODO_NODE_TYPE: NodePayloadSpec(
-        'NodeDataTodo', 'todo', ('status',), enrich_todo_payload
-    ),
-    CALC_NODE_TYPE: NodePayloadSpec(
-        'NodeDataCalc', 'calc', ('operator', 'value'), enrich_calc_payload
-    ),
-    CHECK_NODE_TYPE: NodePayloadSpec(
-        'NodeDataCheck',
-        'check_data',
-        ('is_checked', 'completion_action'),
-        enrich_check_payload,
-    ),
-}
+def _registered_node_types_with_payloads() -> Dict[str, NodeTypeDefinition]:
+    node_types_with_payloads: Dict[str, NodeTypeDefinition] = {}
+    for definition in NODE_TYPE_DEFINITIONS:
+        if definition.payload_spec is None or definition.typed_data_table is None:
+            continue
+        node_types_with_payloads[definition.type_id] = definition
+    return node_types_with_payloads
+
+
+_NODE_TYPES_WITH_PAYLOADS = _registered_node_types_with_payloads()
 
 
 class NodeRecordReader:
     @staticmethod
     def build_query() -> str:
-        typed_columns: List[str] = []
+        selected_columns: List[str] = [
+            'node.id',
+            'node.parentId AS parent_id',
+            'node.position',
+            'node.type',
+            'node.title',
+            'node.description',
+            'node.priority',
+            'node.due_date',
+            'node.mode',
+        ]
         typed_joins: List[str] = []
-        for node_type, payload_spec in _NODE_PAYLOAD_SPECS.items():
-            table = payload_spec.table
+        for node_type, definition in _NODE_TYPES_WITH_PAYLOADS.items():
+            payload_spec = definition.payload_spec
+            table = definition.typed_data_table
+            if payload_spec is None or table is None:
+                continue
             alias = payload_spec.alias
-            typed_columns.extend(
+            selected_columns.extend(
                 f'{alias}.{field} AS {alias}_{field}'
                 for field in payload_spec.fields
             )
@@ -79,21 +69,15 @@ class NodeRecordReader:
                 f'LEFT JOIN {table} AS {alias} '
                 f'ON node.type = \'{node_type}\' AND {alias}.refId = node.id '
             )
+        selected_columns.append(
+            '(SELECT COUNT(*) FROM NodeMetaData AS child '
+            'WHERE child.parentId = node.id) AS num_children'
+        )
 
         return (
-            'SELECT node.id, '
-            'node.parentId AS parent_id, '
-            'node.position, '
-            'node.type, '
-            'node.title, '
-            'node.description, '
-            'node.priority, '
-            'node.due_date, '
-            'node.mode, '
-            + ', '.join(typed_columns)
-            + ', (SELECT COUNT(*) FROM NodeMetaData AS child '
-            'WHERE child.parentId = node.id) AS num_children '
-            'FROM NodeMetaData AS node '
+            'SELECT '
+            + ', '.join(selected_columns)
+            + ' FROM NodeMetaData AS node '
             + ''.join(typed_joins)
         )
 
@@ -104,7 +88,10 @@ class NodeRecordReader:
     ) -> NodeRecord:
         row_type: str | None = row['type']
         payload: Dict[str, Any] = {}
-        payload_spec = _NODE_PAYLOAD_SPECS.get(row_type) if row_type is not None else None
+        definition = (
+            _NODE_TYPES_WITH_PAYLOADS.get(row_type) if row_type is not None else None
+        )
+        payload_spec = definition.payload_spec if definition is not None else None
         if payload_spec is not None:
             for field in payload_spec.fields:
                 value = row[f'{payload_spec.alias}_{field}']

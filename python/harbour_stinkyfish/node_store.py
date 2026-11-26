@@ -5,12 +5,12 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 from harbour_stinkyfish.database import (
-    TYPED_DATA_TABLES,
     initialize_database,
     open_database,
 )
 from harbour_stinkyfish.node_search import NodeSearch, NodeSearchCriteria
 from harbour_stinkyfish.node_record_reader import NodeRecordReader
+from harbour_stinkyfish.node_types.registry import NODE_TYPE_DEFINITIONS
 
 
 _MOVE_DIRECTIONS = {'up', 'down', 'top', 'bottom'}
@@ -121,7 +121,10 @@ class NodeStore:
                 subtree_ids: List[int] = [row[0] for row in rows]
 
                 placeholders = ', '.join('?' for _ in subtree_ids)
-                for table in TYPED_DATA_TABLES:
+                for definition in NODE_TYPE_DEFINITIONS:
+                    table = definition.typed_data_table
+                    if table is None:
+                        continue
                     connection.execute(
                         f'DELETE FROM {table} WHERE refId IN ({placeholders})',
                         subtree_ids,
