@@ -111,6 +111,14 @@ ApplicationWindow
         return _callPythonSync('write_node_type_settings', [nodeType, values])
     }
 
+    function readApplicationSettings() {
+        return _callPythonSync('read_application_settings', [])
+    }
+
+    function writeApplicationSettings(values) {
+        return _callPythonSync('write_application_settings', [values])
+    }
+
     function deleteNodes(nodeIds) {
         return _callPythonSync('delete_nodes', [nodeIds])
     }

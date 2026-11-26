@@ -5,6 +5,13 @@ from pathlib import Path
 
 import pytest
 
+from harbour_stinkyfish.application_settings import (
+    DEFAULT_SEARCH_SCOPE,
+    SEARCH_SCOPES,
+    read_application_settings,
+    write_application_settings,
+)
+from harbour_stinkyfish.node_search import NodeSearchScope
 from harbour_stinkyfish.node_types.registry import (
     NODE_TYPE_IDS,
     definition_for_type,
@@ -66,6 +73,116 @@ def test_settings_store_preserves_other_and_unknown_values(tmp_path):
             'FUTURE_TYPE': {'preference': 7},
         },
     }
+
+
+def test_application_settings_stay_separate_and_preserve_unknown_values(tmp_path):
+    settings_path = tmp_path / 'settings.json'
+    settings_path.write_text(
+        json.dumps({
+            'application': {'future_application_option': True},
+            'node_types': {'CHECK': {'completion_action_default': 'delete'}},
+            'unrecognized_root': {'keep': True},
+        }),
+        encoding='utf-8',
+    )
+    store = SettingsStore(settings_path)
+
+    store.update_application_settings({'default_search_scope': 'current_subtree'})
+
+    assert store.read_application_settings() == (
+        {
+            'future_application_option': True,
+            'default_search_scope': 'current_subtree',
+        },
+        '',
+    )
+    assert json.loads(settings_path.read_text(encoding='utf-8')) == {
+        'application': {
+            'future_application_option': True,
+            'default_search_scope': 'current_subtree',
+        },
+        'node_types': {'CHECK': {'completion_action_default': 'delete'}},
+        'unrecognized_root': {'keep': True},
+    }
+
+
+def test_application_search_scope_defaults_to_all_nodes_and_normalizes_invalid_value(
+    tmp_path,
+):
+    store = SettingsStore(tmp_path / 'settings.json')
+
+    assert read_application_settings(store) == {
+        'success': True,
+        'settings': {'default_search_scope': NodeSearchScope.ALL_NODES.value},
+        'warning': '',
+    }
+
+    store.update_application_settings({'default_search_scope': 'unsupported'})
+    result = read_application_settings(store)
+
+    assert result['settings']['default_search_scope'] == NodeSearchScope.ALL_NODES.value
+    assert 'default_search_scope' in result['warning']
+
+
+def test_application_search_scope_rejects_invalid_writes(tmp_path):
+    store = SettingsStore(tmp_path / 'settings.json')
+
+    write_application_settings(
+        {'default_search_scope': NodeSearchScope.CURRENT_SUBTREE.value}, store
+    )
+
+    assert store.read_application_settings()[0] == {
+        'default_search_scope': NodeSearchScope.CURRENT_SUBTREE.value,
+    }
+    with pytest.raises(ValueError, match='must be one of'):
+        write_application_settings({'default_search_scope': 'unsupported'}, store)
+
+
+def test_search_scope_values_and_ui_order_match_python_contract():
+    qml_root = Path(__file__).resolve().parents[2] / 'qml'
+    scope_source = (qml_root / 'application-settings/SearchScope.js').read_text(
+        encoding='utf-8',
+    )
+    values_match = re.search(r'var values = \[([^]]+)\]', scope_source)
+    assert values_match is not None
+    qml_constants = dict(re.findall(r'var ([A-Z_]+) = "([a-z_]+)"', scope_source))
+    qml_value_names = re.findall(r'[A-Z_]+', values_match.group(1))
+    qml_values = tuple(qml_constants[name] for name in qml_value_names)
+
+    labels = ('All nodes', 'Current subtree', 'Current level')
+    search_page_source = (qml_root / 'pages/NodeSearchPage.qml').read_text(
+        encoding='utf-8',
+    )
+    settings_source = (
+        qml_root / 'application-settings/ApplicationSettings.qml'
+    ).read_text(encoding='utf-8')
+    settings_page_source = (qml_root / 'pages/SettingsPage.qml').read_text(
+        encoding='utf-8',
+    )
+    menu_pattern = r'MenuItem\s*\{\s*text:\s*qsTr\("([^"]+)"\)\s*\}'
+    selector_pattern = r'id:\s*scopeCombo[\s\S]*?onCurrentIndexChanged'
+    search_selector = re.search(selector_pattern, search_page_source)
+    settings_selector = re.search(selector_pattern, settings_source)
+    assert search_selector is not None
+    assert settings_selector is not None
+    search_labels = tuple(re.findall(menu_pattern, search_selector.group()))
+    settings_labels = tuple(re.findall(menu_pattern, settings_selector.group()))
+
+    assert qml_values == SEARCH_SCOPES
+    assert DEFAULT_SEARCH_SCOPE == 'all_nodes'
+    assert search_labels == labels
+    assert settings_labels == labels
+    assert 'SearchScope.values' in search_page_source
+    assert 'Component.onCompleted: loadDefaultSearchScope()' in search_page_source
+    assert 'appWindow.readApplicationSettings()' in search_page_source
+    assert '"scope": searchScopes[selectedSearchScopeIndex]' in search_page_source
+    assert 'appWindow.writeApplicationSettings(updatedSettings)' in settings_source
+    assert 'lastSavedScope' not in settings_source
+    assert re.search(r'^\s*Page\s*\{', settings_page_source, re.MULTILINE)
+    assert 'PageHeader {' in settings_page_source
+    assert 'DialogHeader {' not in settings_page_source
+    assert 'IconButton {' not in settings_page_source
+    assert 'doneButton' not in settings_page_source
 
 
 def test_type_settings_use_defaults_and_report_invalid_values(tmp_path):

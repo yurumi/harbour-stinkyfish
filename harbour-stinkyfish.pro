@@ -62,6 +62,8 @@ DISTFILES += \
     qml/pages/AddNodePage.qml \
     qml/pages/EditNodePage.qml \
     qml/pages/SettingsPage.qml \
+    qml/application-settings/ApplicationSettings.qml \
+    qml/application-settings/SearchScope.js \
     qml/icons/scissors.svg
 
 # Install the Python backend beside the QML assets.

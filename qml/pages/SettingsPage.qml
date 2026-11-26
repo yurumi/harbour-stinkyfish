@@ -4,11 +4,8 @@ import Sailfish.Silica 1.0
 import "../js/Database.js" as Database
 import "../js/NodeTypeRegistry.js" as NodeTypeRegistry
 
-Dialog {
+Page {
     id: settingsPage
-
-    acceptDestinationAction: PageStackAction.Pop
-    canAccept: true
 
     RemorsePopup {
         id: remorseClearDatabase
@@ -34,9 +31,16 @@ Dialog {
             id: settingsColumn
             width: parent.width
 
-            DialogHeader {
-                acceptText: qsTr("Done")
+            PageHeader {
                 title: qsTr("Settings")
+            }
+
+            Loader {
+                width: settingsColumn.width
+                source: Qt.resolvedUrl(
+                            "../application-settings/ApplicationSettings.qml"
+                        )
+                height: item ? item.implicitHeight : 0
             }
 
             Repeater {

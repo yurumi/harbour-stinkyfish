@@ -57,6 +57,34 @@ class SettingsStore:
             json.dump(document, settings_file, ensure_ascii=False, indent=2)
             settings_file.write('\n')
 
+    def read_application_settings(self) -> Tuple[Dict[str, Any], str]:
+        try:
+            document = self._read_document()
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            return {}, f'Could not read settings; defaults were used: {error}'
+
+        values = document.get('application', {})
+        if not isinstance(values, dict):
+            return {}, 'Could not read application preferences; defaults were used.'
+        return dict(values), ''
+
+    def update_application_settings(self, updates: Dict[str, Any]) -> None:
+        try:
+            document = self._read_document()
+        except (OSError, ValueError, json.JSONDecodeError):
+            document = {}
+
+        current_values = document.get('application')
+        if not isinstance(current_values, dict):
+            current_values = {}
+        current_values.update(updates)
+        document['application'] = current_values
+
+        self.settings_path.parent.mkdir(parents=True, exist_ok=True)
+        with self.settings_path.open('w', encoding='utf-8') as settings_file:
+            json.dump(document, settings_file, ensure_ascii=False, indent=2)
+            settings_file.write('\n')
+
     def _read_document(self) -> Dict[str, Any]:
         if not self.settings_path.exists():
             return {}

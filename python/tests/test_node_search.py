@@ -223,10 +223,16 @@ def test_search_validates_scope_date_ranges_and_requires_active_criteria(search_
     )
 
     assert inactive['results'] == []
+    with pytest.raises(TypeError, match='scope'):
+        NodeSearchCriteria(anchor_id=0)
     with pytest.raises(ValueError, match='scope'):
         NodeSearchCriteria(anchor_id=0, scope='invalid')
     with pytest.raises(ValueError, match='Due-date operator'):
-        NodeSearchCriteria(anchor_id=0, date_operator='invalid')
+        NodeSearchCriteria(
+            anchor_id=0,
+            scope=NodeSearchScope.ALL_NODES,
+            date_operator='invalid',
+        )
     with pytest.raises(ValueError, match='date range'):
         search_store.search_nodes(
             NodeSearchCriteria(

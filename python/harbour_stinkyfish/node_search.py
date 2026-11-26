@@ -31,7 +31,7 @@ def _validate_enum_value(value: Any, enum_type: type[Enum], field_name: str) -> 
 @dataclass(frozen=True)
 class NodeSearchCriteria:
     anchor_id: int
-    scope: NodeSearchScope = NodeSearchScope.CURRENT_LEVEL
+    scope: NodeSearchScope
     query: str = ''
     node_types: Tuple[str, ...] = ()
     priorities: Tuple[int | None, ...] = ()

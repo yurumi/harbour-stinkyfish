@@ -354,6 +354,31 @@ def test_delete_nodes_normalizes_qml_integer_lists(entry_point):
     assert all(entry_point.node_by_id(node_id) is None for node_id in node_ids)
 
 
+def test_application_settings_are_exposed_to_qml(entry_point):
+    defaults = entry_point.read_application_settings()
+
+    assert defaults['success'] is True
+    assert defaults['settings']['default_search_scope'] == 'all_nodes'
+
+    saved = entry_point.write_application_settings(
+        {'default_search_scope': 'current_subtree'}
+    )
+
+    assert saved == {'success': True}
+    assert entry_point.read_application_settings()['settings'] == {
+        'default_search_scope': 'current_subtree',
+    }
+
+
+def test_application_settings_reject_invalid_scope(entry_point):
+    result = entry_point.write_application_settings(
+        {'default_search_scope': 'unsupported'}
+    )
+
+    assert result['success'] is False
+    assert 'must be one of' in result['error']
+
+
 def test_search_results_are_returned_in_the_qml_result_contract(entry_point):
     entry_point.create_note(0, 'Find this note', 'Search description', priority=2)
 
@@ -407,6 +432,13 @@ def test_search_entry_point_returns_structured_validation_error(entry_point):
 
     assert result['success'] is False
     assert 'invalid' in result['error']
+
+
+def test_search_entry_point_requires_scope(entry_point):
+    result = entry_point.search_nodes({'anchor_id': 0})
+
+    assert result['success'] is False
+    assert 'scope' in result['error']
 
 
 def test_delete_nodes_failure_is_returned_and_preserves_node(entry_point, monkeypatch):

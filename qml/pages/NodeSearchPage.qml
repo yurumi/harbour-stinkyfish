@@ -3,6 +3,7 @@ import Sailfish.Silica 1.0
 
 import "../components"
 import "../delegates"
+import "../application-settings/SearchScope.js" as SearchScope
 
 Page {
     id: nodeSearchPage
@@ -11,7 +12,9 @@ Page {
     property var launchNodePage: null
     property bool isSearchSelectionMode: false
     property var selectedSearchNodeIds: []
-    property int selectedSearchScopeIndex: 0
+    property int selectedSearchScopeIndex: SearchScope.indexOf(
+                                               SearchScope.ALL_NODES
+                                           )
     property string searchQuery: ""
     property var searchQueryField: null
     property int searchRequestId: 0
@@ -31,11 +34,7 @@ Page {
     property bool hasMoreSearchResults: false
     property bool isLoadingMoreResults: false
     readonly property int searchBatchSize: 50
-    readonly property var searchScopes: [
-        "all_nodes",
-        "current_subtree",
-        "current_level"
-    ]
+    readonly property var searchScopes: SearchScope.values
     readonly property var priorityOptions: [
         { "label": qsTr("LOW"), "value": 1 },
         { "label": qsTr("MEDIUM"), "value": 2 },
@@ -48,6 +47,8 @@ Page {
             searchQueryField.forceActiveFocus()
         }
     }
+
+    Component.onCompleted: loadDefaultSearchScope()
 
     RemorsePopup {
         id: bulkDeleteRemorse
@@ -77,6 +78,24 @@ Page {
             searchCompleted = true
         } else if (hasActiveCriteria) {
             searchDebounceTimer.start()
+        }
+    }
+
+    function loadDefaultSearchScope() {
+        var result = appWindow.readApplicationSettings()
+        if (!result || result.success !== true) {
+            searchError = result && result.error
+                    ? result.error : qsTr("Could not load search preferences")
+            return
+        }
+
+        var savedScope = result.settings.default_search_scope
+        var scopeIndex = SearchScope.indexOf(savedScope)
+        if (scopeIndex >= 0) {
+            selectedSearchScopeIndex = scopeIndex
+        }
+        if (result.warning) {
+            searchError = result.warning
         }
     }
 

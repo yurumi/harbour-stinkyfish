@@ -37,6 +37,37 @@
     </message>
 </context>
 <context>
+    <name>ApplicationSettings</name>
+    <message>
+        <source>Could not load application settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save application settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Application</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default search scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All nodes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Current subtree</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Current level</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CalcForm</name>
     <message>
         <source>Evaluates children</source>
@@ -91,15 +122,7 @@
     </message>
 </context>
 <context>
-    <name>CheckForm</name>
-    <message>
-        <source>When checked</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Choose what happens when completed. Delete removes this CHECK and its children after the undo period.</source>
-        <translation type="unfinished"></translation>
-    </message>
+    <name>CheckCompletionActionComboBox</name>
     <message>
         <source>Keep in place</source>
         <translation type="unfinished"></translation>
@@ -110,6 +133,17 @@
     </message>
     <message>
         <source>Delete</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CheckForm</name>
+    <message>
+        <source>When checked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose what happens when completed. Delete removes this CHECK and its children after the undo period.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -152,18 +186,6 @@
     </message>
     <message>
         <source>Changes apply only to newly created CHECKs.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Keep in place</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Move to end</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Delete</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -458,6 +480,10 @@
     </message>
     <message>
         <source>Deleting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not load search preferences</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

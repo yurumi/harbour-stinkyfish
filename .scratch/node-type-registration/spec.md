@@ -1,6 +1,8 @@
 # Node-type integration contributions
 
-Status: ready-for-agent
+Status: implemented
+
+Device validation: passed on device (user-reported, 2026-11-26).
 
 ## Context
 

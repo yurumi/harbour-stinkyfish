@@ -4,6 +4,10 @@ from pathlib import Path
 import sqlite3
 from typing import Any, Callable, Dict, List
 
+from harbour_stinkyfish.application_settings import (
+    read_application_settings as read_application_preferences,
+    write_application_settings as write_application_preferences,
+)
 from harbour_stinkyfish.database import default_database_path, open_database
 from harbour_stinkyfish.node_search import (
     NodeSearchCriteria,
@@ -42,9 +46,7 @@ def _node_search_criteria_from_qml(
     date_operator = criteria.get('date_operator')
     return NodeSearchCriteria(
         anchor_id=_normalize_qml_integer(criteria['anchor_id']),
-        scope=NodeSearchScope(
-            criteria.get('scope', NodeSearchScope.CURRENT_LEVEL.value)
-        ),
+        scope=NodeSearchScope(criteria['scope']),
         query=criteria.get('query', ''),
         node_types=tuple(criteria.get('node_types', ())),
         priorities=tuple(
@@ -153,6 +155,20 @@ def write_node_type_settings(
     """Persist a type-owned settings update from QML."""
     return _call_with_qml_result(
         lambda: write_type_settings(node_type, values, settings_store)
+    )
+
+
+def read_application_settings() -> Dict[str, Any]:
+    """Read application-wide preferences and defaults for QML."""
+    return _call_with_qml_settings_result(
+        lambda: read_application_preferences(settings_store)
+    )
+
+
+def write_application_settings(values: Dict[str, Any]) -> Dict[str, Any]:
+    """Persist application-wide preferences supplied by QML."""
+    return _call_with_qml_result(
+        lambda: write_application_preferences(values, settings_store)
     )
 
 
