@@ -6,8 +6,9 @@ from typing import Any, Callable, Dict, List
 
 from harbour_stinkyfish.application_settings import (
     default_node_type_for_new_node as resolve_default_node_type_for_new_node,
-    record_last_created_node_type,
     read_application_settings as read_application_preferences,
+    record_last_created_node_type,
+    save_add_node_type_for_new_node as resolve_save_add_node_type_for_new_node,
     write_application_settings as write_application_preferences,
 )
 from harbour_stinkyfish.database import default_database_path, open_database
@@ -197,6 +198,18 @@ def get_default_node_type() -> Dict[str, Any]:
         lambda: {
             'success': True,
             'node_type': resolve_default_node_type_for_new_node(settings_store),
+        }
+    )
+
+
+def get_save_add_node_type() -> Dict[str, Any]:
+    """Resolve the node type for the next Save + Add form."""
+    return _call_with_qml_settings_result(
+        lambda: {
+            'success': True,
+            'node_type': resolve_save_add_node_type_for_new_node(
+                settings_store
+            ),
         }
     )
 

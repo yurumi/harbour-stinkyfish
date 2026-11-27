@@ -16,6 +16,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Save + Add Child</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Parent: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Node type</source>
         <translation type="unfinished"></translation>
     </message>
@@ -68,6 +76,14 @@
     </message>
     <message>
         <source>Default node type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save + Add node type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use general default</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -11,6 +11,12 @@ LAST_CREATED_NODE_TYPE = 'last_created'
 LAST_CREATED_NODE_TYPE_KEY = 'last_created_node_type'
 LAST_CREATED_NODE_TYPE_FALLBACK = 'NOTE'
 DEFAULT_NODE_TYPE = LAST_CREATED_NODE_TYPE
+GENERAL_DEFAULT_NODE_TYPE = 'general_default'
+SAVE_ADD_NODE_TYPE_CHOICES = (
+    LAST_CREATED_NODE_TYPE,
+    GENERAL_DEFAULT_NODE_TYPE,
+)
+DEFAULT_SAVE_ADD_NODE_TYPE = LAST_CREATED_NODE_TYPE
 SEARCH_SCOPES: Tuple[str, ...] = (
     NodeSearchScope.ALL_NODES.value,
     NodeSearchScope.CURRENT_SUBTREE.value,
@@ -20,6 +26,7 @@ NODE_TYPE_CHOICES: Tuple[str, ...] = (LAST_CREATED_NODE_TYPE, *NODE_TYPE_IDS)
 DEFAULT_SETTINGS: Dict[str, str] = {
     'default_search_scope': DEFAULT_SEARCH_SCOPE,
     'default_node_type': DEFAULT_NODE_TYPE,
+    'save_add_node_type': DEFAULT_SAVE_ADD_NODE_TYPE,
 }
 
 
@@ -50,6 +57,15 @@ def normalize_settings(values: Any) -> Tuple[Dict[str, Any], List[str]]:
         value = DEFAULT_SETTINGS[key]
     normalized[key] = value
 
+    key = 'save_add_node_type'
+    value = normalized.get(key, DEFAULT_SETTINGS[key])
+    if not isinstance(value, str) or value not in SAVE_ADD_NODE_TYPE_CHOICES:
+        warnings.append(
+            f'Invalid application preference "{key}"; its default was used.'
+        )
+        value = DEFAULT_SETTINGS[key]
+    normalized[key] = value
+
     return normalized, warnings
 
 
@@ -71,6 +87,14 @@ def validate_settings_update(values: Any) -> Dict[str, Any]:
     ):
         choices = ', '.join(NODE_TYPE_CHOICES)
         raise ValueError(f'Application preference "{key}" must be one of: {choices}')
+
+    key = 'save_add_node_type'
+    if key in values and (
+        not isinstance(values[key], str)
+        or values[key] not in SAVE_ADD_NODE_TYPE_CHOICES
+    ):
+        choices = ', '.join(SAVE_ADD_NODE_TYPE_CHOICES)
+        raise ValueError(f'Application preference "{key}" must be one of: {choices}')
     return dict(values)
 
 
@@ -81,6 +105,21 @@ def default_node_type_for_new_node(settings_store: Any) -> str:
     selected = normalized['default_node_type']
     if selected != LAST_CREATED_NODE_TYPE:
         return selected
+
+    last_created = stored.get(LAST_CREATED_NODE_TYPE_KEY)
+    return (
+        last_created
+        if last_created in NODE_TYPE_IDS
+        else LAST_CREATED_NODE_TYPE_FALLBACK
+    )
+
+
+def save_add_node_type_for_new_node(settings_store: Any) -> str:
+    """Resolve the type for a Save + Add form."""
+    stored, _ = settings_store.read_application_settings()
+    normalized, _ = normalize_settings(stored)
+    if normalized['save_add_node_type'] == GENERAL_DEFAULT_NODE_TYPE:
+        return default_node_type_for_new_node(settings_store)
 
     last_created = stored.get(LAST_CREATED_NODE_TYPE_KEY)
     return (

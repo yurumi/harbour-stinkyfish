@@ -7,10 +7,11 @@ import pytest
 
 from harbour_stinkyfish.application_settings import (
     DEFAULT_SEARCH_SCOPE,
-    default_node_type_for_new_node,
-    record_last_created_node_type,
     SEARCH_SCOPES,
+    default_node_type_for_new_node,
     read_application_settings,
+    record_last_created_node_type,
+    save_add_node_type_for_new_node,
     write_application_settings,
 )
 from harbour_stinkyfish.node_search import NodeSearchScope
@@ -118,6 +119,7 @@ def test_application_search_scope_defaults_to_all_nodes_and_normalizes_invalid_v
         'settings': {
             'default_search_scope': NodeSearchScope.ALL_NODES.value,
             'default_node_type': 'last_created',
+            'save_add_node_type': 'last_created',
         },
         'warning': '',
     }
@@ -154,6 +156,50 @@ def test_application_default_node_type_rejects_unregistered_writes(tmp_path):
     }
     with pytest.raises(ValueError, match='must be one of'):
         write_application_settings({'default_node_type': 'unsupported'}, store)
+
+
+def test_save_add_node_type_setting_defaults_normalizes_and_validates(
+    tmp_path,
+):
+    """Check defaults, stored-value normalization, and write validation."""
+    store = SettingsStore(tmp_path / 'settings.json')
+
+    settings = read_application_settings(store)['settings']
+    assert settings['save_add_node_type'] == 'last_created'
+
+    store.update_application_settings({'save_add_node_type': 'unsupported'})
+    result = read_application_settings(store)
+
+    assert result['settings']['save_add_node_type'] == 'last_created'
+    assert 'save_add_node_type' in result['warning']
+
+    write_application_settings(
+        {'save_add_node_type': 'general_default'}, store
+    )
+    saved_settings = store.read_application_settings()[0]
+    assert saved_settings['save_add_node_type'] == 'general_default'
+    with pytest.raises(ValueError, match='must be one of'):
+        write_application_settings({'save_add_node_type': 'NOTE'}, store)
+
+
+def test_save_add_node_type_resolves_last_created_or_general_default(tmp_path):
+    """Resolve Last created directly and delegate general-default mode."""
+    store = SettingsStore(tmp_path / 'settings.json')
+    record_last_created_node_type('CHECK', store)
+
+    assert save_add_node_type_for_new_node(store) == 'CHECK'
+
+    write_application_settings({'default_node_type': 'TODO'}, store)
+    assert save_add_node_type_for_new_node(store) == 'CHECK'
+
+    write_application_settings({
+        'default_node_type': 'TODO',
+        'save_add_node_type': 'general_default',
+    }, store)
+    assert save_add_node_type_for_new_node(store) == 'TODO'
+
+    write_application_settings({'default_node_type': 'last_created'}, store)
+    assert save_add_node_type_for_new_node(store) == 'CHECK'
 
 
 def test_last_created_node_type_persists_and_fixed_preference_takes_precedence(
@@ -371,12 +417,60 @@ def test_default_node_type_ui_uses_registered_types_and_resolved_default():
     assert 'modelData.label' in settings_source
     assert 'default_node_type' in settings_source
     assert 'writeApplicationSettings(updatedSettings)' in settings_source
+    assert 'save_add_node_type' in settings_source
+    assert 'selectedSaveAddNodeType()' in settings_source
+    assert 'saveSaveAddNodeType()' in settings_source
+    assert 'Use general default' in settings_source
     assert 'initialTypeIndex: -1' in add_node_source
     assert 'appWindow.getDefaultNodeType()' in add_node_source
+    assert 'appWindow.getSaveAddNodeType()' in add_node_source
     assert 'result.warning' in add_node_source
-    assert "'initialTypeIndex': typeCombo.currentIndex" in add_node_source
+    assert add_node_source.count(
+        "'initialTypeIndex': nextNodeTypeIndex()"
+    ) == 2
     assert node_page_source.count('AddNodePage.qml') == 2
     assert "'get_default_node_type'" in application_source
+    assert "'get_save_add_node_type'" in application_source
+
+
+def test_save_add_child_continues_under_the_created_node():
+    project_root = Path(__file__).resolve().parents[2]
+    add_node_source = (
+        project_root / 'qml/pages/AddNodePage.qml'
+    ).read_text(encoding='utf-8')
+    child_flow = add_node_source.split('function createChild() {', 1)[1].split(
+        'function loadInitialType()',
+        1,
+    )[0]
+
+    assert 'var result = createNode()' in child_flow
+    assert 'if (!result)' in child_flow
+    assert "pageStack.replace(Qt.resolvedUrl('NodePage.qml')" in child_flow
+    assert "'parentNodeId': result.node_id" in child_flow
+    assert "pageStack.push(Qt.resolvedUrl('AddNodePage.qml')" in child_flow
+    assert "'parentNodeTitle': titleField.text" in child_flow
+    assert "'initialTypeIndex': nextNodeTypeIndex()" in child_flow
+    assert "'showParentContext': true" in child_flow
+    assert 'originNodePage.parentNodeId' not in child_flow
+
+
+def test_add_node_actions_share_a_row_and_show_child_parent_context():
+    project_root = Path(__file__).resolve().parents[2]
+    add_node_source = (
+        project_root / 'qml/pages/AddNodePage.qml'
+    ).read_text(encoding='utf-8')
+    translation_source = (
+        project_root / 'translations/harbour-stinkyfish-de.ts'
+    ).read_text(encoding='utf-8')
+
+    assert 'Row {' in add_node_source
+    assert "text: qsTr('Save + Add Sibling')" in add_node_source
+    assert "text: qsTr('Save + Add Child')" in add_node_source
+    assert add_node_source.count('enabled: addNodeDialog.canAccept') == 2
+    assert "text: qsTr('Parent: %1').arg(addNodeDialog.parentNodeTitle)" in add_node_source
+    assert 'visible: addNodeDialog.showParentContext' in add_node_source
+    assert '<source>Save + Add Child</source>' in translation_source
+    assert '<source>Parent: %1</source>' in translation_source
 
 
 def test_check_completion_action_contract_matches_python_sql_and_qml():

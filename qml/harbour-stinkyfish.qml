@@ -123,6 +123,10 @@ ApplicationWindow
         return _callPythonSync('get_default_node_type', [])
     }
 
+    function getSaveAddNodeType() {
+        return _callPythonSync('get_save_add_node_type', [])
+    }
+
     function deleteNodes(nodeIds) {
         return _callPythonSync('delete_nodes', [nodeIds])
     }

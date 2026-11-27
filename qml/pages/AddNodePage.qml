@@ -7,7 +7,9 @@ Dialog {
     id: addNodeDialog
 
     property int parentNodeId: -1
+    property string parentNodeTitle: ""
     property int initialTypeIndex: -1
+    property bool showParentContext: false
     property var availableNodeTypes: NodeTypeRegistry.nodeTypeDefinitions
     readonly property var selectedTypeDefinition: (
         typeCombo.currentIndex >= 0
@@ -20,7 +22,7 @@ Dialog {
 
     function createNode() {
         if (!nodeFormLoader.item) {
-            return false
+            return null
         }
         var result = nodeFormLoader.item.createNode(
                     parentNodeId,
@@ -30,22 +32,50 @@ Dialog {
         if (!result || result.success !== true) {
             console.log('[Python node create failed]: '
                         + (result && result.error ? result.error : 'Unknown error'))
-            return false
+            return null
         }
         if (result.warning) {
             console.log('[Python node create warning]: ' + result.warning)
         }
-        return true
+        return result
+    }
+
+    function nextNodeTypeIndex() {
+        var result = appWindow.getSaveAddNodeType()
+        var typeIndex = result && result.success === true
+                ? NodeTypeRegistry.indexOfType(result.node_type) : -1
+        return typeIndex >= 0 ? typeIndex : typeCombo.currentIndex
     }
 
     function createSibling() {
-        if (!createNode()) {
+        var result = createNode()
+        if (!result) {
             return
         }
         pageStack.replace(Qt.resolvedUrl('AddNodePage.qml'), {
             'parentNodeId': parentNodeId,
-            'initialTypeIndex': typeCombo.currentIndex
+            'parentNodeTitle': parentNodeTitle,
+            'initialTypeIndex': nextNodeTypeIndex(),
+            'showParentContext': showParentContext
         })
+    }
+
+    function createChild() {
+        var result = createNode()
+        if (!result) {
+            return
+        }
+        var childPageProperties = {
+            'parentNodeId': result.node_id,
+            'parentNodeTitle': titleField.text,
+            'initialTypeIndex': nextNodeTypeIndex(),
+            'showParentContext': true
+        }
+        pageStack.replace(Qt.resolvedUrl('NodePage.qml'), {
+            'parentNodeId': result.node_id
+        }, PageStackAction.Immediate)
+        pageStack.push(Qt.resolvedUrl('AddNodePage.qml'), childPageProperties,
+                       PageStackAction.Immediate)
     }
 
     function loadInitialType() {
@@ -80,10 +110,30 @@ Dialog {
                 title: qsTr('New node')
             }
 
-            Button {
-                text: qsTr('Save + Add Sibling')
-                enabled: addNodeDialog.canAccept
-                onClicked: createSibling()
+            Label {
+                width: parent.width
+                visible: addNodeDialog.showParentContext
+                text: qsTr('Parent: %1').arg(addNodeDialog.parentNodeTitle)
+                wrapMode: Text.Wrap
+            }
+
+            Row {
+                width: parent.width
+                spacing: Theme.paddingSmall
+
+                Button {
+                    width: (parent.width - parent.spacing) / 2
+                    text: qsTr('Save + Add Sibling')
+                    enabled: addNodeDialog.canAccept
+                    onClicked: createSibling()
+                }
+
+                Button {
+                    width: (parent.width - parent.spacing) / 2
+                    text: qsTr('Save + Add Child')
+                    enabled: addNodeDialog.canAccept
+                    onClicked: createChild()
+                }
             }
 
             ComboBox {

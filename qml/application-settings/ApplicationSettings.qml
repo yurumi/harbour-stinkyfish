@@ -20,6 +20,7 @@ Column {
                          ? result.error : qsTr("Could not load application settings"))
             scopeCombo.currentIndex = SearchScope.indexOf(SearchScope.ALL_NODES)
             defaultNodeTypeCombo.currentIndex = 0
+            saveAddNodeTypeCombo.currentIndex = 0
         } else {
             var scopeIndex = SearchScope.indexOf(
                         result.settings.default_search_scope
@@ -31,6 +32,9 @@ Column {
                     )
             defaultNodeTypeCombo.currentIndex = nodeTypeIndex >= 0
                     ? nodeTypeIndex : 0
+            saveAddNodeTypeCombo.currentIndex = saveAddNodeTypeIndex(
+                        result.settings.save_add_node_type
+                    )
             if (result.warning) {
                 Notices.show(result.warning)
             }
@@ -86,6 +90,30 @@ Column {
         }
     }
 
+    function saveAddNodeTypeIndex(nodeTypeMode) {
+        return nodeTypeMode === "general_default" ? 1 : 0
+    }
+
+    function selectedSaveAddNodeType() {
+        return saveAddNodeTypeCombo.currentIndex === 1
+                ? "general_default" : "last_created"
+    }
+
+    function saveSaveAddNodeType() {
+        if (loadingSettings || !settingsLoaded) {
+            return
+        }
+
+        var updatedSettings = {
+            "save_add_node_type": selectedSaveAddNodeType()
+        }
+        var result = appWindow.writeApplicationSettings(updatedSettings)
+        if (!result || result.success !== true) {
+            Notices.show(result && result.error
+                         ? result.error : qsTr("Could not save application settings"))
+        }
+    }
+
     Component.onCompleted: loadSettings()
 
     SectionHeader {
@@ -122,5 +150,19 @@ Column {
         }
 
         onCurrentIndexChanged: applicationSettings.saveDefaultNodeType()
+    }
+
+    ComboBox {
+        id: saveAddNodeTypeCombo
+        width: parent.width
+        label: qsTr("Save + Add node type")
+        currentIndex: 0
+
+        menu: ContextMenu {
+            MenuItem { text: qsTr("Last created") }
+            MenuItem { text: qsTr("Use general default") }
+        }
+
+        onCurrentIndexChanged: applicationSettings.saveSaveAddNodeType()
     }
 }

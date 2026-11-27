@@ -369,6 +369,26 @@ def test_application_settings_are_exposed_to_qml(entry_point):
     assert entry_point.read_application_settings()['settings'] == {
         'default_search_scope': 'current_subtree',
         'default_node_type': 'last_created',
+        'save_add_node_type': 'last_created',
+    }
+
+
+def test_save_add_node_type_is_exposed_to_qml(entry_point):
+    """Expose the selected Save + Add type mode as a QML result."""
+    entry_point.create_check(0, 'Remember this type', '')
+
+    assert entry_point.get_save_add_node_type() == {
+        'success': True,
+        'node_type': 'CHECK',
+    }
+
+    entry_point.write_application_settings({
+        'default_node_type': 'TODO',
+        'save_add_node_type': 'general_default',
+    })
+    assert entry_point.get_save_add_node_type() == {
+        'success': True,
+        'node_type': 'TODO',
     }
 
 
