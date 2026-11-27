@@ -105,16 +105,28 @@ Dialog {
             width: parent.width
             spacing: Theme.paddingLarge
 
-            DialogHeader {
-                acceptText: qsTr('Save')
-                title: qsTr('New node')
-            }
-
-            Label {
+            Column {
                 width: parent.width
-                visible: addNodeDialog.showParentContext
-                text: qsTr('Parent: %1').arg(addNodeDialog.parentNodeTitle)
-                wrapMode: Text.Wrap
+                spacing: Theme.paddingSmall
+
+                DialogHeader {
+                    width: parent.width
+                    acceptText: qsTr('Save')
+                    spacing: 0
+                }
+
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * Theme.horizontalPageMargin
+                    text: addNodeDialog.showParentContext
+                            ? qsTr('New node (%1)').arg(addNodeDialog.parentNodeTitle)
+                            : qsTr('New node')
+                    font.family: Theme.fontFamilyHeading
+                    font.pixelSize: Theme.fontSizeLarge
+                    color: Theme.primaryColor
+                    wrapMode: Text.NoWrap
+                    elide: Text.ElideRight
+                }
             }
 
             Row {

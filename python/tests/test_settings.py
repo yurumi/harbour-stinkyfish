@@ -454,7 +454,7 @@ def test_save_add_child_continues_under_the_created_node():
     assert 'originNodePage.parentNodeId' not in child_flow
 
 
-def test_add_node_actions_share_a_row_and_show_child_parent_context():
+def test_add_node_actions_share_a_row_and_include_parent_in_child_title():
     project_root = Path(__file__).resolve().parents[2]
     add_node_source = (
         project_root / 'qml/pages/AddNodePage.qml'
@@ -467,10 +467,13 @@ def test_add_node_actions_share_a_row_and_show_child_parent_context():
     assert "text: qsTr('Save + Add Sibling')" in add_node_source
     assert "text: qsTr('Save + Add Child')" in add_node_source
     assert add_node_source.count('enabled: addNodeDialog.canAccept') == 2
-    assert "text: qsTr('Parent: %1').arg(addNodeDialog.parentNodeTitle)" in add_node_source
-    assert 'visible: addNodeDialog.showParentContext' in add_node_source
+    assert "qsTr('New node (%1)').arg(addNodeDialog.parentNodeTitle)" in add_node_source
+    assert "text: addNodeDialog.showParentContext" in add_node_source
+    assert 'wrapMode: Text.NoWrap' in add_node_source
+    assert 'elide: Text.ElideRight' in add_node_source
+    assert "'Parent: %1'" not in add_node_source
     assert '<source>Save + Add Child</source>' in translation_source
-    assert '<source>Parent: %1</source>' in translation_source
+    assert '<source>New node (%1)</source>' in translation_source
 
 
 def test_check_completion_action_contract_matches_python_sql_and_qml():

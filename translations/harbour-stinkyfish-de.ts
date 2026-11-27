@@ -20,7 +20,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Parent: %1</source>
+        <source>New node (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
