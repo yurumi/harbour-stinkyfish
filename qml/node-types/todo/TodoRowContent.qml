@@ -48,8 +48,8 @@ Column {
                 : Math.ceil(current / progressStep) * progressStep
     }
 
-    function incrementProgress() {
-        if (!nodeData || isAutomatic) {
+    function activateProgressControl() {
+        if (!nodeData) {
             return
         }
         if (progress >= 1) {
@@ -59,6 +59,9 @@ Column {
                 function() { content.deleteRequested() },
                 deleteRemorseTimeout
             )
+            return
+        }
+        if (isAutomatic) {
             return
         }
 
@@ -80,6 +83,12 @@ Column {
 
     function resetProgressAfterCanceledDeletion() {
         if (!nodeData) {
+            return
+        }
+        if (isAutomatic) {
+            actionError = ""
+            manualProgress = null
+            refreshRequested()
             return
         }
 
@@ -132,11 +141,21 @@ Column {
             MouseArea {
                 anchors.fill: progressCircle
                 enabled: !content.selectionMode && !content.cutPendingMode
+                         && (!content.isAutomatic || content.progress >= 1)
                 propagateComposedEvents: false
                 onPressed: mouse.accepted = true
                 onClicked: {
-                    content.incrementProgress()
+                    content.activateProgressControl()
                 }
+            }
+
+            Label {
+                anchors.centerIn: parent
+                visible: content.isAutomatic && content.progress < 1
+                text: "A"
+                font.pixelSize: Theme.fontSizeMedium
+                font.bold: true
+                color: Theme.primaryColor
             }
 
             CompletionIndicator {
