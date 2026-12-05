@@ -274,14 +274,6 @@
         <translation type="unfinished">Nach unten</translation>
     </message>
     <message>
-        <source>Cut</source>
-        <translation type="unfinished">Ausschneiden</translation>
-    </message>
-    <message>
-        <source>Paste</source>
-        <translation type="unfinished">Einfügen</translation>
-    </message>
-    <message>
         <source>Cancel</source>
         <translation type="unfinished">Abbrechen</translation>
     </message>
@@ -294,8 +286,16 @@
         <translation type="unfinished">%1 ausgewählt</translation>
     </message>
     <message>
-        <source>%1 cut</source>
-        <translation type="unfinished">%1 ausgeschnitten</translation>
+        <source>Actions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clone</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -325,11 +325,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Paste failed: %1</source>
+        <source>Search</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Search</source>
+        <source>Move failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clone failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Deleting</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

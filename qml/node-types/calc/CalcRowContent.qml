@@ -9,7 +9,7 @@ Column {
     property var nodeData: null
     property string actionError: ""
     property bool selectionMode: false
-    property bool cutPendingMode: false
+    property bool actionPendingMode: false
     readonly property var payload: nodeData && nodeData.payload ? nodeData.payload : ({})
     readonly property bool hasValidOperator: payload.operator === "+" || payload.operator === "-"
                                               || payload.operator === "*" || payload.operator === "/"

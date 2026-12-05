@@ -18,6 +18,13 @@ Page {
     readonly property int maxRevealPasses: 3
     property string parentTitle: parentNodeId <= 0 ? "Home" : ""
     property string parentDescription: ""
+    readonly property bool hasPendingActionDestination:
+        appWindow.state === "ACTION_PENDING"
+        && appWindow.pendingActionSourceParentId !== parentNodeId
+
+    RemorsePopup {
+        id: pendingActionDeleteRemorse
+    }
 
     function refreshParentMetadata() {
         var requestId = ++metadataRequestId
@@ -205,11 +212,8 @@ Page {
         }
     }
 
-    function stageSelectedNodesForCut() {
+    function beginPendingActions() {
         clearSelectionReveal()
-        if (selectedNodeIds.length === 0) {
-            return
-        }
         var selectedIds = []
         for (var index = 0; index < pageNodes.length; index++) {
             var nodeId = pageNodes[index].id
@@ -217,42 +221,91 @@ Page {
                 selectedIds.push(nodeId)
             }
         }
-        if (selectedIds.length === 0) {
-            return
+        if (appWindow.beginPendingActions(selectedIds, parentNodeId)) {
+            selectedNodeIds = []
         }
-        appWindow.pendingCutNodeIds = selectedIds
-        selectedNodeIds = []
-        appWindow.state = "CUT_PENDING"
     }
 
-    function pastePendingCut() {
-        if (appWindow.pendingCutNodeIds.length === 0) {
+    function movePendingNodesToCurrentParent() {
+        if (!nodePage.hasPendingActionDestination) {
             return
         }
+
         var result = appWindow.transferNodesToParent(
-                    appWindow.pendingCutNodeIds,
-                    parentNodeId
+                    appWindow.pendingActionNodeIds,
+                    nodePage.parentNodeId
                 )
         if (result && result.success === true) {
-            appWindow.pendingCutNodeIds = []
-            appWindow.state = "VIEW"
+            appWindow.clearPendingActions()
             refreshView()
         } else {
-            Notices.show(qsTr("Paste failed: %1").arg(
+            Notices.show(qsTr("Move failed: %1").arg(
                              result && result.error ? result.error : qsTr("Unknown error")
                          ))
         }
     }
 
-    function cancelPendingCut() {
-        appWindow.pendingCutNodeIds = []
-        appWindow.state = "VIEW"
+    function clonePendingNodesToCurrentParent() {
+        if (!nodePage.hasPendingActionDestination) {
+            return
+        }
+
+        var result = appWindow.cloneNodesToParent(
+                    appWindow.pendingActionNodeIds,
+                    nodePage.parentNodeId
+                )
+        if (result && result.success === true) {
+            appWindow.clearPendingActions()
+            refreshView()
+        } else {
+            Notices.show(qsTr("Clone failed: %1").arg(
+                             result && result.error ? result.error : qsTr("Unknown error")
+                         ))
+        }
+    }
+
+    function deletePendingActionNodes() {
+        if (appWindow.state !== "ACTION_PENDING"
+                || appWindow.pendingActionNodeIds.length === 0) {
+            return
+        }
+
+        var nodeIds = appWindow.pendingActionNodeIds.slice()
+        pendingActionDeleteRemorse.execute(
+                    qsTr("Deleting"),
+                    function () {
+                        var result = appWindow.deleteNodes(nodeIds)
+                        if (result && result.success === true) {
+                            appWindow.clearPendingActions()
+                            refreshView()
+                        } else {
+                            Notices.show(qsTr("Delete failed: %1").arg(
+                                             result && result.error
+                                             ? result.error : qsTr("Unknown error")
+                                         ))
+                        }
+                    }
+                )
     }
 
     function exitSelectionMode() {
         clearSelectionReveal()
         appWindow.state = "VIEW"
         selectedNodeIds = []
+    }
+
+    function cancelPendingActions() {
+        if (appWindow.state !== "ACTION_PENDING") {
+            return
+        }
+
+        var restoreSelection = appWindow.pendingActionSourceParentId === parentNodeId
+        var pendingNodeIds = appWindow.pendingActionNodeIds.slice()
+        appWindow.clearPendingActions()
+        if (restoreSelection) {
+            selectedNodeIds = pendingNodeIds
+            appWindow.state = "SELECT"
+        }
     }
 
     Component.onCompleted: {
@@ -338,8 +391,9 @@ Page {
             width: nodeList.width
             nodeData: modelData
             selectionMode: appWindow.state === "SELECT"
-            isStagedForCut: appWindow.pendingCutNodeIds.indexOf(nodeData.id) !== -1
-            cutPendingMode: appWindow.state === "CUT_PENDING"
+            actionPendingMode: appWindow.state === "ACTION_PENDING"
+            isPendingActionNode:
+                appWindow.pendingActionNodeIds.indexOf(nodeData.id) !== -1
             selected: nodePage.selectedNodeIds.indexOf(nodeData.id) !== -1
             onSelectionToggleRequested: nodePage.toggleNodeSelection(nodeData.id)
             onSelectionModeRequested: nodePage.selectNodeInSelectionMode(nodeData.id)
@@ -394,23 +448,26 @@ Page {
     MoveActionsOverlay {
         id: moveActionsOverlay
         isSelectionModeActive: appWindow.state === "SELECT"
-        isCutPending: appWindow.state === "CUT_PENDING"
-        cutEnabled: nodePage.selectedNodeIds.length > 0
-        cancelEnabled: appWindow.pendingCutNodeIds.length > 0
-        selectionCount: appWindow.state === "CUT_PENDING"
-                        ? appWindow.pendingCutNodeIds.length
+        isActionPending: appWindow.state === "ACTION_PENDING"
+        hasActionDestination: nodePage.hasPendingActionDestination
+        selectionCount: appWindow.state === "ACTION_PENDING"
+                        ? appWindow.pendingActionNodeIds.length
                         : nodePage.selectedNodeIds.length
         moveTopEnabled: nodePage.canMoveSelection("top")
         moveUpEnabled: nodePage.canMoveSelection("up")
         moveDownEnabled: nodePage.canMoveSelection("down")
         moveBottomEnabled: nodePage.canMoveSelection("bottom")
         onMoveRequested: nodePage.moveSelectedNodes(direction)
-        onCutRequested: nodePage.stageSelectedNodesForCut()
-        onPasteRequested: nodePage.pastePendingCut()
-        onCancelRequested: nodePage.cancelPendingCut()
+        onOperationsRequested: nodePage.beginPendingActions()
+        onMoveHereRequested: nodePage.movePendingNodesToCurrentParent()
+        onCloneHereRequested: nodePage.clonePendingNodesToCurrentParent()
+        onDeleteRequested: nodePage.deletePendingActionNodes()
+        onCancelRequested: {
+            nodePage.cancelPendingActions()
+        }
         onDismissed: {
-            if (appWindow.state === "CUT_PENDING") {
-                nodePage.cancelPendingCut()
+            if (appWindow.state === "ACTION_PENDING") {
+                appWindow.clearPendingActions()
             } else {
                 nodePage.exitSelectionMode()
             }

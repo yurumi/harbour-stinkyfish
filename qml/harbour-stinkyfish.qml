@@ -16,10 +16,27 @@ ApplicationWindow
     allowedOrientations: Orientation.Portrait
     _defaultPageOrientations: Orientation.Portrait
 
-    property int cutNodesParentId: -1
-    property var pendingCutNodeIds: []
+    property var pendingActionNodeIds: []
+    property int pendingActionSourceParentId: -1
     property bool pythonBackendReady: false
     property var pendingPythonCalls: []
+
+    function beginPendingActions(nodeIds, sourceParentId) {
+        if (!nodeIds || nodeIds.length === 0) {
+            return false
+        }
+
+        pendingActionNodeIds = nodeIds.slice()
+        pendingActionSourceParentId = sourceParentId
+        state = 'ACTION_PENDING'
+        return true
+    }
+
+    function clearPendingActions() {
+        pendingActionNodeIds = []
+        pendingActionSourceParentId = -1
+        state = 'VIEW'
+    }
 
     function _callPython(methodName, args, callback) {
         var call = {
@@ -142,6 +159,13 @@ ApplicationWindow
         )
     }
 
+    function cloneNodesToParent(nodeIds, destinationParentId) {
+        return _callPythonSync(
+            'clone_nodes_to_parent',
+            [nodeIds, destinationParentId]
+        )
+    }
+
     function _callPythonSync(methodName, args) {
         if (!pythonBackendReady) {
             return {'success': false, 'error': 'Python backend is not ready'}
@@ -161,7 +185,7 @@ ApplicationWindow
             name: 'SELECT'
         },
         State {
-            name: 'CUT_PENDING'
+            name: 'ACTION_PENDING'
         }
     ]
 

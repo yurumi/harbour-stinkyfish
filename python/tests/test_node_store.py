@@ -1233,6 +1233,168 @@ def test_transfer_nodes_to_parent_moves_mixed_subtrees_and_appends_in_source_ord
     assert [node['position'] for node in store.children_of(source_parent_id)] == [0]
 
 
+def test_clone_nodes_to_parent_copies_mixed_subtrees_and_normalizes_selection(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    todo_store = TodoStore(database_path)
+    calc_store = CalcStore(database_path)
+    check_store = CheckStore(database_path)
+    first_source_id = note_store.create(0, 'First source', '')
+    second_source_id = note_store.create(0, 'Second source', '')
+    destination_id = note_store.create(0, 'Destination', '')
+    first_root_id = todo_store.create(
+        first_source_id, 'TODO root', 'preserve root', status=37, mode=1
+    )
+    check_child_id = check_store.create(
+        first_root_id, 'CHECK child', 'preserve check', completion_action='keep'
+    )
+    check_store.set_checked(check_child_id, True)
+    calc_grandchild_id = calc_store.create(
+        check_child_id, 'CALC grandchild', 'preserve calculation', '+', '3', mode=0
+    )
+    second_root_id = note_store.create(
+        second_source_id, 'NOTE root', 'preserve note', priority=2
+    )
+    note_child_id = note_store.create(second_root_id, 'NOTE child', 'nested')
+    existing_destination_id = note_store.create(destination_id, 'Existing', '')
+
+    cloned_root_ids = store.clone_nodes_to_parent(
+        [second_root_id, calc_grandchild_id, first_root_id],
+        destination_id,
+    )
+
+    destination_children = store.children_of(destination_id)
+    assert [node['id'] for node in destination_children] == [
+        existing_destination_id,
+        *cloned_root_ids,
+    ]
+    assert [node['position'] for node in destination_children] == [0, 1, 2]
+    assert cloned_root_ids[0] != second_root_id
+    assert cloned_root_ids[1] != first_root_id
+
+    cloned_note = destination_children[1]
+    cloned_todo = destination_children[2]
+    assert (cloned_note['type'], cloned_note['title'], cloned_note['description']) == (
+        'NOTE', 'NOTE root', 'preserve note'
+    )
+    assert cloned_note['priority'] == 2
+    assert cloned_todo['type'] == 'TODO'
+    assert cloned_todo['payload']['status'] == 37
+    assert cloned_todo['mode'] == 1
+
+    cloned_note_child = store.children_of(cloned_note['id'])[0]
+    assert cloned_note_child['id'] != note_child_id
+    assert (cloned_note_child['title'], cloned_note_child['description']) == (
+        'NOTE child', 'nested'
+    )
+    cloned_check = store.children_of(cloned_todo['id'])[0]
+    assert cloned_check['id'] != check_child_id
+    assert cloned_check['payload']['is_checked'] is True
+    assert cloned_check['payload']['completion_action'] == 'keep'
+    cloned_calc = store.children_of(cloned_check['id'])[0]
+    assert cloned_calc['id'] != calc_grandchild_id
+    assert cloned_calc['payload']['operator'] == '+'
+    assert cloned_calc['payload']['value'] == '3'
+
+    assert [node['id'] for node in store.children_of(first_source_id)] == [first_root_id]
+    assert [node['id'] for node in store.children_of(second_source_id)] == [second_root_id]
+    assert store.children_of(first_root_id)[0]['id'] == check_child_id
+    assert store.children_of(check_child_id)[0]['id'] == calc_grandchild_id
+    assert store.children_of(second_root_id)[0]['id'] == note_child_id
+
+
+@pytest.mark.parametrize(
+    ('node_ids', 'destination_parent_id', 'error_message'),
+    [
+        ([1, 1], 2, 'unique'),
+        ([1, 99], 2, 'exist'),
+        ([1], 99, 'Destination parent does not exist'),
+        ([1], 1, 'Destination cannot be a selected node or its descendant'),
+        ([1], 3, 'Destination cannot be a selected node or its descendant'),
+        ([], 2, 'non-empty'),
+        ([1], 1.5, 'must be an integer'),
+    ],
+)
+def test_clone_nodes_to_parent_rejects_invalid_requests_without_writing(
+    tmp_path,
+    node_ids,
+    destination_parent_id,
+    error_message,
+):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    first_id = note_store.create(0, 'First', '')
+    second_id = note_store.create(0, 'Second', '')
+    child_id = note_store.create(first_id, 'Child', '')
+    id_by_placeholder = {1: first_id, 2: second_id, 3: child_id}
+    resolved_ids = [id_by_placeholder.get(node_id, node_id) for node_id in node_ids]
+    resolved_destination_id = id_by_placeholder.get(
+        destination_parent_id,
+        destination_parent_id,
+    )
+    before = [
+        (node['id'], node['parent_id'], node['position'])
+        for parent_id in [0, first_id, second_id]
+        for node in store.children_of(parent_id)
+    ]
+
+    with pytest.raises(ValueError, match=error_message):
+        store.clone_nodes_to_parent(resolved_ids, resolved_destination_id)
+
+    after = [
+        (node['id'], node['parent_id'], node['position'])
+        for parent_id in [0, first_id, second_id]
+        for node in store.children_of(parent_id)
+    ]
+    assert after == before
+
+
+def test_clone_nodes_to_parent_rolls_back_when_typed_data_insert_fails(tmp_path):
+    database_path = tmp_path / 'nodes.sqlite'
+    store = NodeStore(database_path)
+    note_store = NoteStore(database_path)
+    todo_store = TodoStore(database_path)
+    source_id = note_store.create(0, 'Source', '')
+    destination_id = note_store.create(0, 'Destination', '')
+    note_root_id = note_store.create(source_id, 'NOTE root', '')
+    root_id = todo_store.create(source_id, 'TODO root', '', status=51)
+    todo_store.create(root_id, 'TODO child', '', status=73)
+    existing_destination_id = note_store.create(destination_id, 'Existing', '')
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            'CREATE TRIGGER reject_todo_clone BEFORE INSERT ON NodeDataTodo '
+            "BEGIN SELECT RAISE(ABORT, 'typed data insert rejected'); END",
+        )
+
+    with sqlite3.connect(database_path) as connection:
+        before_counts = (
+            connection.execute('SELECT COUNT(*) FROM NodeMetaData').fetchone()[0],
+            connection.execute('SELECT COUNT(*) FROM NodeDataTodo').fetchone()[0],
+        )
+    before_destination = [
+        (node['id'], node['parent_id'], node['position'])
+        for node in store.children_of(destination_id)
+    ]
+
+    with pytest.raises(sqlite3.IntegrityError, match='typed data insert rejected'):
+        store.clone_nodes_to_parent([note_root_id, root_id], destination_id)
+
+    with sqlite3.connect(database_path) as connection:
+        after_counts = (
+            connection.execute('SELECT COUNT(*) FROM NodeMetaData').fetchone()[0],
+            connection.execute('SELECT COUNT(*) FROM NodeDataTodo').fetchone()[0],
+        )
+    after_destination = [
+        (node['id'], node['parent_id'], node['position'])
+        for node in store.children_of(destination_id)
+    ]
+    assert after_counts == before_counts
+    assert after_destination == before_destination
+    assert after_destination[0][0] == existing_destination_id
+
+
 def test_transfer_nodes_to_parent_moves_roots_from_multiple_parents_in_submitted_order(tmp_path):
     database_path = tmp_path / 'nodes.sqlite'
     store = NodeStore(database_path)

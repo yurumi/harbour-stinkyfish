@@ -179,7 +179,7 @@ class NodeStore:
                 connection.execute('BEGIN IMMEDIATE')
                 selected_nodes = self._get_existing_nodes(connection, node_ids)
                 normalized_root_ids = self._normalize_selected_roots(connection, node_ids)
-                self._validate_transfer_destination(
+                self._validate_destination_is_outside_subtrees(
                     connection,
                     normalized_root_ids,
                     destination_parent_id,
@@ -216,6 +216,140 @@ class NodeStore:
                 )
         finally:
             connection.close()
+
+    def clone_nodes_to_parent(
+        self,
+        node_ids: List[int],
+        destination_parent_id: int,
+    ) -> List[int]:
+        """Clone selected subtrees atomically and return their new root IDs."""
+        self._validate_node_ids(node_ids)
+        if type(destination_parent_id) is not int:
+            raise ValueError('Destination parent ID must be an integer')
+
+        connection = open_database(self.database_path)
+        connection.row_factory = sqlite3.Row
+        try:
+            with connection:
+                connection.execute('BEGIN IMMEDIATE')
+                self._get_existing_nodes(connection, node_ids)
+                if destination_parent_id != 0 and connection.execute(
+                    'SELECT 1 FROM NodeMetaData WHERE id = ?',
+                    (destination_parent_id,),
+                ).fetchone() is None:
+                    raise ValueError('Destination parent does not exist')
+
+                root_ids = self._normalize_selected_roots(connection, node_ids)
+                self._validate_destination_is_outside_subtrees(
+                    connection,
+                    root_ids,
+                    destination_parent_id,
+                )
+                next_position = len(self._get_children(connection, destination_parent_id))
+                cloned_root_ids = []
+                for index, root_id in enumerate(root_ids):
+                    cloned_root_ids.append(
+                        self._clone_subtree(
+                            connection,
+                            root_id,
+                            destination_parent_id,
+                            next_position + index,
+                        )
+                    )
+                return cloned_root_ids
+        finally:
+            connection.close()
+
+    @staticmethod
+    def _clone_subtree(
+        connection: sqlite3.Connection,
+        root_id: int,
+        destination_parent_id: int,
+        destination_position: int,
+    ) -> int:
+        pending = [(root_id, destination_parent_id, destination_position)]
+        cloned_root_id = None
+        while pending:
+            source_id, parent_id, position = pending.pop()
+            source = connection.execute(
+                'SELECT type, title, description, priority, due_date, mode '
+                'FROM NodeMetaData WHERE id = ?',
+                (source_id,),
+            ).fetchone()
+            if source is None:
+                raise ValueError(f'Node does not exist: {source_id}')
+
+            cursor = connection.execute(
+                'INSERT INTO NodeMetaData '
+                '(parentId, position, type, title, description, priority, due_date, mode) '
+                'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                (
+                    parent_id,
+                    position,
+                    source['type'],
+                    source['title'],
+                    source['description'],
+                    source['priority'],
+                    source['due_date'],
+                    source['mode'],
+                ),
+            )
+            cloned_id = cursor.lastrowid
+            if cloned_id is None:
+                raise RuntimeError('SQLite did not return the cloned node ID')
+            if source_id == root_id:
+                cloned_root_id = cloned_id
+
+            NodeStore._clone_typed_data(connection, source['type'], source_id, cloned_id)
+            children = connection.execute(
+                'SELECT id FROM NodeMetaData WHERE parentId = ? '
+                'ORDER BY position, id',
+                (source_id,),
+            ).fetchall()
+            for child_position in range(len(children) - 1, -1, -1):
+                pending.append(
+                    (children[child_position]['id'], cloned_id, child_position)
+                )
+
+        if cloned_root_id is None:
+            raise RuntimeError(f'Could not clone root node: {root_id}')
+        return cloned_root_id
+
+    @staticmethod
+    def _clone_typed_data(
+        connection: sqlite3.Connection,
+        node_type: str | None,
+        source_id: int,
+        cloned_id: int,
+    ) -> None:
+        definition = next(
+            (
+                item
+                for item in NODE_TYPE_DEFINITIONS
+                if item.type_id == node_type
+            ),
+            None,
+        )
+        if definition is None or definition.typed_data_table is None:
+            return
+
+        table = definition.typed_data_table
+        columns = connection.execute(
+            f'PRAGMA table_info("{table}")'
+        ).fetchall()
+        data_columns = [row['name'] for row in columns if row['name'] != 'refId']
+        quoted_table = '"' + table.replace('"', '""') + '"'
+        quoted_columns = [
+            '"' + column.replace('"', '""') + '"'
+            for column in data_columns
+        ]
+        connection.execute(
+            f'INSERT INTO {quoted_table} '
+            f'("refId"{", " + ", ".join(quoted_columns) if quoted_columns else ""}) '
+            f'SELECT ?{", " + ", ".join(quoted_columns) if quoted_columns else ""} '
+            f'FROM {quoted_table} WHERE "refId" = ?',
+            (cloned_id, source_id),
+        )
 
     def _read_node_records(
         self,
@@ -277,7 +411,7 @@ class NodeStore:
             raise ValueError('Node IDs must be unique')
 
     @staticmethod
-    def _validate_transfer_destination(
+    def _validate_destination_is_outside_subtrees(
         connection: sqlite3.Connection,
         node_ids: List[int],
         destination_parent_id: int,
@@ -300,7 +434,7 @@ class NodeStore:
             (*node_ids, destination_parent_id),
         ).fetchone()
         if cycle is not None:
-            raise ValueError('Destination cannot be a moved node or its descendant')
+            raise ValueError('Destination cannot be a selected node or its descendant')
 
     @staticmethod
     def _get_selected_nodes(

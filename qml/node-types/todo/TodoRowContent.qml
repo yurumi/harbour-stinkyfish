@@ -9,7 +9,7 @@ Column {
     property var nodeData: null
     property string actionError: ""
     property bool selectionMode: false
-    property bool cutPendingMode: false
+    property bool actionPendingMode: false
     property var manualProgress: null
     readonly property var payload: nodeData && nodeData.payload ? nodeData.payload : ({})
     readonly property string descriptionText: (
@@ -140,7 +140,7 @@ Column {
 
             MouseArea {
                 anchors.fill: progressCircle
-                enabled: !content.selectionMode && !content.cutPendingMode
+                enabled: !content.selectionMode && !content.actionPendingMode
                          && (!content.isAutomatic || content.progress >= 1)
                 propagateComposedEvents: false
                 onPressed: mouse.accepted = true

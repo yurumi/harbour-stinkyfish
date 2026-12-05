@@ -8,9 +8,9 @@ ListItem {
 
     property var nodeData: null
     property bool selectionMode: false
-    property bool cutPendingMode: false
+    property bool actionPendingMode: false
     property bool selected: false
-    property bool isStagedForCut: false
+    property bool isPendingActionNode: false
     readonly property var typeDefinition: NodeTypeRegistry.definitionForType(
                                                nodeData ? nodeData.type : "")
     readonly property bool canEdit: typeDefinition !== null && typeDefinition.formComponent !== undefined
@@ -22,10 +22,10 @@ ListItem {
     signal refreshRequested()
 
     contentHeight: rowContent.height + Theme.paddingMedium * 2
-    opacity: row.isStagedForCut ? 0.45 : 1.0
-    openMenuOnPressAndHold: !row.cutPendingMode && !row.selectionMode
+    opacity: row.isPendingActionNode ? 0.45 : 1.0
+    openMenuOnPressAndHold: !row.actionPendingMode && !row.selectionMode
     onClicked: {
-        if (row.isStagedForCut) {
+        if (row.isPendingActionNode) {
             return
         }
         if (row.selectionMode) {
@@ -39,7 +39,7 @@ ListItem {
             rowContent.item.nodeData = nodeData
             rowContent.item.actionError = actionError
             rowContent.item.selectionMode = selectionMode
-            rowContent.item.cutPendingMode = cutPendingMode
+            rowContent.item.actionPendingMode = actionPendingMode
         }
     }
     onActionErrorChanged: {
@@ -52,14 +52,14 @@ ListItem {
             rowContent.item.selectionMode = selectionMode
         }
     }
-    onCutPendingModeChanged: {
+    onActionPendingModeChanged: {
         if (rowContent.item) {
-            rowContent.item.cutPendingMode = cutPendingMode
+            rowContent.item.actionPendingMode = actionPendingMode
         }
     }
 
     menu: ContextMenu {
-        hasContent: !row.cutPendingMode && !row.selectionMode
+        hasContent: !row.actionPendingMode && !row.selectionMode
 
         MenuItem {
             text: qsTr("Select")
@@ -115,7 +115,7 @@ ListItem {
             item.nodeData = row.nodeData
             item.actionError = row.actionError
             item.selectionMode = row.selectionMode
-            item.cutPendingMode = row.cutPendingMode
+            item.actionPendingMode = row.actionPendingMode
         }
     }
 

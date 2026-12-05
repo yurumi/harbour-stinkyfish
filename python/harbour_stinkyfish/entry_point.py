@@ -161,6 +161,20 @@ def transfer_nodes_to_parent(
     )
 
 
+def clone_nodes_to_parent(
+    node_ids: List[int],
+    destination_parent_id: int,
+) -> Dict[str, Any]:
+    """Clone selected node subtrees and return their new root IDs to QML."""
+    return _call_with_qml_result(
+        lambda: node_store.clone_nodes_to_parent(
+            [_normalize_qml_integer(node_id) for node_id in node_ids],
+            _normalize_qml_integer(destination_parent_id),
+        ),
+        result_key='node_ids',
+    )
+
+
 def read_node_type_settings(node_type: str) -> Dict[str, Any]:
     """Read type-owned settings and defaults for QML."""
     return _call_with_qml_settings_result(

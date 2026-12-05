@@ -590,3 +590,39 @@ def test_transfer_nodes_to_parent_failure_is_returned_to_qml(entry_point):
 
     assert result['success'] is False
     assert 'exist' in result['error']
+
+
+def test_clone_nodes_to_parent_result_is_returned_to_qml(entry_point):
+    source_id = entry_point.create_note(0, 'Source', '')['node_id']
+    destination_id = entry_point.create_note(0, 'Destination', '')['node_id']
+    original_id = entry_point.create_note(source_id, 'Original', 'payload')['node_id']
+
+    result = entry_point.clone_nodes_to_parent([original_id], destination_id)
+
+    assert result['success'] is True
+    cloned_id = result['node_ids'][0]
+    assert cloned_id != original_id
+    assert entry_point.node_by_id(cloned_id)['title'] == 'Original'
+    assert entry_point.node_by_id(cloned_id)['description'] == 'payload'
+    assert entry_point.node_by_id(original_id)['parent_id'] == source_id
+
+
+def test_clone_nodes_to_parent_normalizes_qml_integer_ids(entry_point):
+    source_id = entry_point.create_note(0, 'Source', '')['node_id']
+    destination_id = entry_point.create_note(0, 'Destination', '')['node_id']
+    original_id = entry_point.create_note(source_id, 'Original', '')['node_id']
+
+    result = entry_point.clone_nodes_to_parent(
+        [float(original_id)],
+        float(destination_id),
+    )
+
+    assert result['success'] is True
+    assert entry_point.children_of(destination_id)[0]['id'] == result['node_ids'][0]
+
+
+def test_clone_nodes_to_parent_failure_is_returned_to_qml(entry_point):
+    result = entry_point.clone_nodes_to_parent([999], 0)
+
+    assert result['success'] is False
+    assert 'exist' in result['error']

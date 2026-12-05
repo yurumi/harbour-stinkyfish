@@ -5,28 +5,30 @@ DockedPanel {
     id: overlay
 
     property bool isSelectionModeActive: false
-    property bool isCutPending: false
+    property bool isActionPending: false
+    property bool hasActionDestination: false
     property bool isSearchSelectionMode: false
-    property bool cutEnabled: false
     property bool deleteEnabled: false
-    property bool cancelEnabled: false
     property int selectionCount: 0
     property bool moveTopEnabled: false
     property bool moveUpEnabled: false
     property bool moveDownEnabled: false
     property bool moveBottomEnabled: false
-    readonly property string selectionCountText: isCutPending
-                                                  ? qsTr("%1 cut").arg(selectionCount)
-                                                  : qsTr("%1 selected").arg(selectionCount)
+    readonly property string selectionCountText: qsTr("%1 selected").arg(selectionCount)
+    readonly property color destructiveButtonTextColor:
+        Theme.colorScheme === Theme.LightOnDark
+        ? Theme.lightPrimaryColor : Theme.darkPrimaryColor
     signal moveRequested(string direction)
-    signal cutRequested()
+    signal operationsRequested()
+    signal moveHereRequested()
+    signal cloneHereRequested()
     signal deleteRequested()
-    signal pasteRequested()
     signal cancelRequested()
     signal dismissed()
 
     function syncVisibility() {
-        if (isSelectionModeActive || isCutPending || isSearchSelectionMode) {
+        if (isSelectionModeActive || isActionPending
+                || isSearchSelectionMode) {
             show()
         } else {
             hide()
@@ -42,11 +44,11 @@ DockedPanel {
 
     Component.onCompleted: syncVisibility()
     onIsSelectionModeActiveChanged: syncVisibility()
-    onIsCutPendingChanged: syncVisibility()
+    onIsActionPendingChanged: syncVisibility()
     onIsSearchSelectionModeChanged: syncVisibility()
 
     onOpenChanged: {
-        if (!open && (isSelectionModeActive || isCutPending
+        if (!open && (isSelectionModeActive || isActionPending
                       || isSearchSelectionMode)) {
             dismissed()
         }
@@ -205,39 +207,102 @@ DockedPanel {
         }
     }
 
-    IconButton {
+    Button {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Theme.paddingMedium
         visible: overlay.isSelectionModeActive
-        width: Theme.itemSizeExtraLarge * 1.2
-        height: Theme.itemSizeExtraLarge * 1.2
-        icon.source: Qt.resolvedUrl("../icons/scissors.svg")
-        icon.width: Theme.iconSizeLarge
-        icon.height: Theme.iconSizeLarge
-        icon.fillMode: Image.PreserveAspectFit
-        enabled: overlay.cutEnabled
-        Accessible.name: qsTr("Cut")
+        width: parent.width - Theme.paddingLarge * 2
+        text: qsTr("Actions")
         z: 1
-        onClicked: overlay.cutRequested()
+        onClicked: overlay.operationsRequested()
+    }
+
+    Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        width: parent.width - Theme.paddingMedium * 2
+        height: pendingActionCountLabel.implicitHeight + Theme.paddingSmall * 2
+        radius: Theme.paddingSmall
+        color: Theme.rgba(Theme.highlightBackgroundColor, 0.2)
+        visible: overlay.isActionPending
+        z: 1
+
+        Label {
+            id: pendingActionCountLabel
+            anchors.fill: parent
+            text: qsTr("%1 selected").arg(overlay.selectionCount)
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            wrapMode: Text.WordWrap
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.primaryColor
+        }
+    }
+
+    Column {
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.paddingMedium
+        anchors.bottom: pendingActionCancelButton.top
+        anchors.bottomMargin: Theme.paddingLarge
+        width: parent.width - Theme.paddingMedium * 2
+        spacing: Theme.paddingLarge
+        visible: overlay.isActionPending
+        z: 1
+
+        Item {
+            width: parent.width
+            height: Theme.paddingLarge
+        }
+
+        Button {
+            width: parent.width
+            enabled: overlay.hasActionDestination
+            text: qsTr("Move")
+            onClicked: overlay.moveHereRequested()
+        }
+
+        Button {
+            width: parent.width
+            enabled: overlay.hasActionDestination
+            text: qsTr("Clone")
+            onClicked: overlay.cloneHereRequested()
+        }
+
+        Item {
+            width: parent.width
+            height: Theme.itemSizeSmall
+
+            Rectangle {
+                anchors.fill: parent
+                radius: Theme.paddingSmall
+                color: Theme.errorColor
+            }
+
+            Button {
+                anchors.fill: parent
+                color: overlay.destructiveButtonTextColor
+                highlightColor: overlay.destructiveButtonTextColor
+                highlightBackgroundColor: Theme.errorColor
+                border.color: Theme.errorColor
+                border.highlightColor: Theme.errorColor
+                text: qsTr("Delete")
+                onClicked: overlay.deleteRequested()
+            }
+        }
     }
 
     Column {
         anchors.centerIn: parent
+        width: parent.width - Theme.paddingMedium * 2
         spacing: Theme.paddingMedium
         visible: overlay.isSearchSelectionMode
         z: 1
 
-        IconButton {
-            width: Theme.itemSizeExtraLarge * 1.2
-            height: Theme.itemSizeExtraLarge * 1.2
-            icon.source: Qt.resolvedUrl("../icons/scissors.svg")
-            icon.width: Theme.iconSizeLarge
-            icon.height: Theme.iconSizeLarge
-            icon.fillMode: Image.PreserveAspectFit
-            enabled: overlay.cutEnabled
-            Accessible.name: qsTr("Cut")
-            onClicked: overlay.cutRequested()
+        Button {
+            width: parent.width
+            text: qsTr("Actions")
+            onClicked: overlay.operationsRequested()
         }
 
         Rectangle {
@@ -270,25 +335,20 @@ DockedPanel {
         }
     }
 
-    Rectangle {
-        anchors.centerIn: parent
+    IconButton {
+        id: pendingActionCancelButton
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Theme.paddingMedium
+        visible: overlay.isActionPending
         width: Theme.itemSizeExtraLarge * 1.2
-        height: pendingCutCountLabel.implicitHeight + Theme.paddingSmall * 2
-        radius: Theme.paddingSmall
-        color: Theme.rgba(Theme.highlightBackgroundColor, 0.2)
-        visible: overlay.isCutPending
+        height: Theme.itemSizeExtraLarge * 1.2
+        icon.source: "image://theme/icon-m-cancel"
+        icon.width: Theme.iconSizeLarge
+        icon.height: Theme.iconSizeLarge
+        Accessible.name: qsTr("Cancel")
         z: 1
-
-        Label {
-            id: pendingCutCountLabel
-            anchors.fill: parent
-            text: overlay.selectionCountText
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            wrapMode: Text.WordWrap
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.primaryColor
-        }
+        onClicked: overlay.cancelRequested()
     }
 
     IconButton {
@@ -306,32 +366,4 @@ DockedPanel {
         onClicked: overlay.cancelRequested()
     }
 
-    Column {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: Theme.paddingSmall
-        spacing: Theme.paddingSmall
-        visible: overlay.isCutPending
-        z: 1
-
-        IconButton {
-            width: Theme.itemSizeExtraLarge * 1.2
-            height: Theme.itemSizeExtraLarge * 1.2
-            icon.source: "image://theme/icon-l-clipboard"
-            icon.width: Theme.iconSizeLarge
-            icon.height: Theme.iconSizeLarge
-            Accessible.name: qsTr("Paste")
-            onClicked: overlay.pasteRequested()
-        }
-        IconButton {
-            width: Theme.itemSizeExtraLarge * 1.2
-            height: Theme.itemSizeExtraLarge * 1.2
-            icon.source: "image://theme/icon-m-cancel"
-            icon.width: Theme.iconSizeLarge
-            icon.height: Theme.iconSizeLarge
-            enabled: overlay.cancelEnabled
-            Accessible.name: qsTr("Cancel")
-            onClicked: overlay.cancelRequested()
-        }
-    }
 }

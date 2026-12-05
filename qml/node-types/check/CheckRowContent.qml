@@ -10,7 +10,7 @@ Column {
     property var nodeData: null
     property string actionError: ""
     property bool selectionMode: false
-    property bool cutPendingMode: false
+    property bool actionPendingMode: false
     readonly property var payload: nodeData && nodeData.payload ? nodeData.payload : ({})
     readonly property bool isChecked: payload.is_checked === true
     readonly property string completionAction: payload.completion_action
@@ -27,7 +27,7 @@ Column {
     spacing: actionError.length > 0 ? Theme.paddingSmall : 0
 
     function activateControl() {
-        if (!nodeData || selectionMode || cutPendingMode) {
+        if (!nodeData || selectionMode || actionPendingMode) {
             return
         }
         if (deletesOnCompletion) {
@@ -97,7 +97,7 @@ Column {
 
             MouseArea {
                 anchors.fill: parent
-                enabled: !content.selectionMode && !content.cutPendingMode
+                enabled: !content.selectionMode && !content.actionPendingMode
                 onPressed: mouse.accepted = true
                 onClicked: content.activateControl()
             }

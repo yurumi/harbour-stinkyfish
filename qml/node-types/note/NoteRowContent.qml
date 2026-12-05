@@ -7,7 +7,7 @@ Column {
     property var nodeData: null
     property string actionError: ""
     property bool selectionMode: false
-    property bool cutPendingMode: false
+    property bool actionPendingMode: false
     width: parent ? parent.width : 0
     spacing: actionError.length > 0 ? Theme.paddingSmall : 0
 

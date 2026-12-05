@@ -365,7 +365,7 @@ Page {
         return normalizedIds
     }
 
-    function cutSelectedSearchNodes() {
+    function beginPendingActionsFromSearch() {
         var nodeIds = normalizedSelectedSearchNodeIds()
         if (nodeIds.length === 0) {
             return
@@ -376,8 +376,9 @@ Page {
             return
         }
 
-        appWindow.pendingCutNodeIds = nodeIds
-        appWindow.state = "CUT_PENDING"
+        if (!appWindow.beginPendingActions(nodeIds, -1)) {
+            return
+        }
         isSearchSelectionMode = false
         selectedSearchNodeIds = []
         pageStack.pop(launchNodePage, PageStackAction.Immediate)
@@ -648,7 +649,6 @@ Page {
             selected: nodeSearchPage.selectedSearchNodeIds.indexOf(
                           nodeData.id
                       ) !== -1
-            cutPendingMode: false
             onOpenRequested: nodeSearchPage.openSearchResult(searchResult)
             onDeleteRequested: nodeSearchPage.handleSearchResultDelete(searchNodeRow)
             onSelectionToggleRequested: nodeSearchPage.toggleSearchNodeSelection(
@@ -677,10 +677,9 @@ Page {
     MoveActionsOverlay {
         id: searchSelectionOverlay
         isSearchSelectionMode: nodeSearchPage.isSearchSelectionMode
-        cutEnabled: nodeSearchPage.normalizedSelectedSearchNodeIds().length > 0
         deleteEnabled: nodeSearchPage.normalizedSelectedSearchNodeIds().length > 0
         selectionCount: nodeSearchPage.normalizedSelectedSearchNodeIds().length
-        onCutRequested: nodeSearchPage.cutSelectedSearchNodes()
+        onOperationsRequested: nodeSearchPage.beginPendingActionsFromSearch()
         onDeleteRequested: bulkDeleteRemorse.execute(
                                qsTr("Deleting"),
                                function () {
