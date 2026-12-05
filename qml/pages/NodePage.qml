@@ -12,7 +12,10 @@ Page {
     property var selectedNodeIds: []
     property int viewRequestId: 0
     property int metadataRequestId: 0
-    property int pendingVisibleNodeId: -1
+    property string pendingRevealDirection: ""
+    property string revealDirection: ""
+    property int revealPass: 0
+    readonly property int maxRevealPasses: 3
     property string parentTitle: parentNodeId <= 0 ? "Home" : ""
     property string parentDescription: ""
 
@@ -41,46 +44,118 @@ Page {
             if (requestId !== viewRequestId || requestedParentId !== parentNodeId) {
                 return
             }
+            var isRevealPending = pendingRevealDirection.length > 0
+            var previousContentY = nodeList.contentY
             // Keep the model instance when returning to an unchanged page.
             if (JSON.stringify(pageNodes) !== JSON.stringify(childNodes)) {
                 pageNodes = childNodes
-            }
-            if (pendingVisibleNodeId > 0) {
-                for (var index = 0; index < pageNodes.length; index++) {
-                    if (pageNodes[index].id === pendingVisibleNodeId) {
-                        nodeList.forceLayout()
-                        var nodeItem = visibleNodeItem(pendingVisibleNodeId)
-                        if (!isNodeFullyVisible(nodeItem)) {
-                            nodeList.positionViewAtIndex(index, ListView.Contain)
-                        }
-                        break
-                    }
+                if (isRevealPending) {
+                    // Replacing the array makes ListView return to the top.
+                    // Restore the previous offset so the move can be revealed
+                    // from where the user was looking.
+                    nodeList.forceLayout()
+                    nodeList.contentY = previousContentY
                 }
-                pendingVisibleNodeId = -1
+            }
+            if (isRevealPending) {
+                scheduleSelectionReveal()
             }
         })
     }
 
-    function visibleNodeItem(nodeId) {
-        var visibleItems = nodeList.contentItem.children
-        for (var index = 0; index < visibleItems.length; index++) {
-            var item = visibleItems[index]
-            if (item.nodeData && item.nodeData.id === nodeId) {
-                return item
+    function selectedNodeIndexes() {
+        var indexes = []
+        for (var index = 0; index < pageNodes.length; index++) {
+            if (selectedNodeIds.indexOf(pageNodes[index].id) !== -1) {
+                indexes.push(index)
             }
         }
-        return null
+        return indexes
     }
 
-    function isNodeFullyVisible(nodeItem) {
-        if (!nodeItem) {
-            return false
+    function scheduleSelectionReveal() {
+        revealDirection = pendingRevealDirection
+        pendingRevealDirection = ""
+        revealPass = 0
+        revealCorrectionTimer.stop()
+        revealTimer.restart()
+    }
+
+    function revealMovedSelection() {
+        if (revealDirection.length === 0) {
+            return
         }
-        var nodeY = nodeItem.mapToItem(nodeList, 0, 0).y
-        return nodeY >= 0 && nodeY + nodeItem.height <= nodeList.height
+        var indexes = selectedNodeIndexes()
+        if (indexes.length === 0 || revealPass >= maxRevealPasses) {
+            clearSelectionReveal()
+            return
+        }
+        revealPass++
+
+        if (revealDirection === "top" || revealDirection === "bottom") {
+            animateRevealToEdge(revealDirection === "top")
+            return
+        }
+
+        // Follow the edge in the movement direction: it leaves the viewport
+        // first and must stay visible for the rest of the selection to follow.
+        var index = revealDirection === "down" ? indexes[indexes.length - 1] : indexes[0]
+        animateRevealToIndex(index)
+    }
+
+    function animateRevealToEdge(toBeginning) {
+        nodeList.forceLayout()
+        var startY = nodeList.contentY
+        if (toBeginning) {
+            nodeList.positionViewAtBeginning()
+        } else {
+            nodeList.positionViewAtEnd()
+        }
+        var targetY = nodeList.contentY
+        nodeList.contentY = startY
+        animateReveal(startY, targetY)
+    }
+
+    function animateRevealToIndex(index) {
+        if (index < 0 || index >= nodeList.count) {
+            return
+        }
+
+        // Ask the ListView for the final position, then animate to it. This
+        // works for delegates that are not instantiated yet.
+        nodeList.forceLayout()
+        var startY = nodeList.contentY
+        nodeList.positionViewAtIndex(index, ListView.Contain)
+        var targetY = nodeList.contentY
+        nodeList.contentY = startY
+        animateReveal(startY, targetY)
+    }
+
+    function animateReveal(startY, targetY) {
+        if (Math.abs(targetY - startY) < 1) {
+            return
+        }
+        revealAnimation.stop()
+        revealAnimation.from = startY
+        revealAnimation.to = targetY
+        revealAnimation.duration = Math.max(
+                    180, Math.min(360, Math.abs(targetY - startY) * 0.5))
+        revealAnimation.start()
+        // Delegate heights are estimated until rows are instantiated. Recheck
+        // once more after scrolling so a long move lands accurately.
+        revealCorrectionTimer.restart()
+    }
+
+    function clearSelectionReveal() {
+        revealDirection = ""
+        pendingRevealDirection = ""
+        revealTimer.stop()
+        revealCorrectionTimer.stop()
+        revealAnimation.stop()
     }
 
     function toggleNodeSelection(nodeId) {
+        clearSelectionReveal()
         var updatedSelection = selectedNodeIds.slice()
         var selectedIndex = updatedSelection.indexOf(nodeId)
         if (selectedIndex === -1) {
@@ -92,6 +167,7 @@ Page {
     }
 
     function selectNodeInSelectionMode(nodeId) {
+        clearSelectionReveal()
         selectedNodeIds = [nodeId]
         appWindow.state = "SELECT"
     }
@@ -116,20 +192,10 @@ Page {
     }
 
     function moveSelectedNodes(direction) {
-        var visibleNodeId = selectedNodeIds.length > 0 ? selectedNodeIds[0] : -1
-        for (var index = 0; index < pageNodes.length; index++) {
-            if (selectedNodeIds.indexOf(pageNodes[index].id) !== -1) {
-                var nodeItem = visibleNodeItem(pageNodes[index].id)
-                if (nodeItem) {
-                    visibleNodeId = pageNodes[index].id
-                    break
-                }
-            }
-        }
         var result = appWindow.moveNodesInDirection(selectedNodeIds, direction)
         if (result && result.success === true) {
             if (result.changed) {
-                pendingVisibleNodeId = visibleNodeId
+                pendingRevealDirection = direction
                 refreshView()
             }
         } else {
@@ -140,6 +206,7 @@ Page {
     }
 
     function stageSelectedNodesForCut() {
+        clearSelectionReveal()
         if (selectedNodeIds.length === 0) {
             return
         }
@@ -183,6 +250,7 @@ Page {
     }
 
     function exitSelectionMode() {
+        clearSelectionReveal()
         appWindow.state = "VIEW"
         selectedNodeIds = []
     }
@@ -196,8 +264,11 @@ Page {
         if (status === PageStatus.Activating) {
             refreshParentMetadata()
             refreshView()
-        } else if (status === PageStatus.Deactivating && appWindow.state === "SELECT") {
-            exitSelectionMode()
+        } else if (status === PageStatus.Deactivating) {
+            clearSelectionReveal()
+            if (appWindow.state === "SELECT") {
+                exitSelectionMode()
+            }
         }
     }
 
@@ -212,6 +283,8 @@ Page {
         model: nodePage.pageNodes
         spacing: Theme.paddingMedium
         clip: true
+
+        onMovementStarted: nodePage.clearSelectionReveal()
 
         PullDownMenu {
             MenuItem {
@@ -294,6 +367,28 @@ Page {
         }
 
         VerticalScrollDecorator { }
+    }
+
+    Timer {
+        id: revealTimer
+        interval: 1
+        repeat: false
+        onTriggered: nodePage.revealMovedSelection()
+    }
+
+    Timer {
+        id: revealCorrectionTimer
+        interval: revealAnimation.duration + 30
+        repeat: false
+        onTriggered: revealTimer.restart()
+    }
+
+    NumberAnimation {
+        id: revealAnimation
+        target: nodeList
+        property: "contentY"
+        duration: 260
+        easing.type: Easing.OutCubic
     }
 
     MoveActionsOverlay {
