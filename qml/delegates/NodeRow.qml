@@ -7,6 +7,7 @@ ListItem {
     id: row
 
     property var nodeData: null
+    property string parentTitle: ""
     property bool selectionMode: false
     property bool actionPendingMode: false
     property bool selected: false
@@ -64,6 +65,16 @@ ListItem {
         MenuItem {
             text: qsTr("Select")
             onClicked: row.selectionModeRequested()
+        }
+
+        MenuItem {
+            text: qsTr("Add node below")
+            onClicked: pageStack.push(Qt.resolvedUrl("../pages/AddNodePage.qml"), {
+                "parentNodeId": row.nodeData.parent_id,
+                "parentNodeTitle": row.parentTitle,
+                "insertAfterNodeId": row.nodeData.id,
+                "showParentContext": true
+            })
         }
 
         MenuItem {

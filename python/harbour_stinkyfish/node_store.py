@@ -162,6 +162,28 @@ class NodeStore:
         finally:
             connection.close()
 
+    def move_node_after(self, node_id: int, sibling_id: int) -> bool:
+        """Place a node immediately after one of its siblings."""
+        self._validate_node_ids([node_id, sibling_id])
+        connection = open_database(self.database_path)
+        connection.row_factory = sqlite3.Row
+        try:
+            with connection:
+                connection.execute('BEGIN IMMEDIATE')
+                nodes = self._get_selected_nodes(connection, [node_id, sibling_id])
+                siblings = self._get_children(connection, nodes[0]['parentId'])
+                ordered_ids = [row['id'] for row in siblings]
+                ordered_ids.remove(node_id)
+                insert_index = ordered_ids.index(sibling_id) + 1
+                ordered_ids.insert(insert_index, node_id)
+                if ordered_ids == [row['id'] for row in siblings]:
+                    return False
+
+                self._write_sibling_order(connection, siblings, ordered_ids)
+            return True
+        finally:
+            connection.close()
+
     def transfer_nodes_to_parent(
         self,
         node_ids: List[int],

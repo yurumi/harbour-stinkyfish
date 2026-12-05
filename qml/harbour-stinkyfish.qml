@@ -152,6 +152,10 @@ ApplicationWindow
         return _callPythonSync('move_nodes_in_direction', [nodeIds, direction])
     }
 
+    function moveNodeAfter(nodeId, siblingId) {
+        return _callPythonSync('move_node_after', [nodeId, siblingId])
+    }
+
     function transferNodesToParent(nodeIds, destinationParentId) {
         return _callPythonSync(
             'transfer_nodes_to_parent',

@@ -390,6 +390,7 @@ Page {
         delegate: NodeRow {
             width: nodeList.width
             nodeData: modelData
+            parentTitle: nodePage.parentTitle
             selectionMode: appWindow.state === "SELECT"
             actionPendingMode: appWindow.state === "ACTION_PENDING"
             isPendingActionNode:

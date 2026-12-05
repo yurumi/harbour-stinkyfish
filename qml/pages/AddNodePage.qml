@@ -8,6 +8,7 @@ Dialog {
 
     property int parentNodeId: -1
     property string parentNodeTitle: ""
+    property int insertAfterNodeId: -1
     property int initialTypeIndex: -1
     property bool showParentContext: false
     property var availableNodeTypes: NodeTypeRegistry.nodeTypeDefinitions
@@ -37,6 +38,17 @@ Dialog {
         if (result.warning) {
             console.log('[Python node create warning]: ' + result.warning)
         }
+        if (insertAfterNodeId >= 0) {
+            var reorderResult = appWindow.moveNodeAfter(
+                        result.node_id,
+                        insertAfterNodeId
+                    )
+            if (!reorderResult || reorderResult.success !== true) {
+                console.log('[Python node reorder failed]: '
+                            + (reorderResult && reorderResult.error
+                               ? reorderResult.error : 'Unknown error'))
+            }
+        }
         return result
     }
 
@@ -55,6 +67,7 @@ Dialog {
         pageStack.replace(Qt.resolvedUrl('AddNodePage.qml'), {
             'parentNodeId': parentNodeId,
             'parentNodeTitle': parentNodeTitle,
+            'insertAfterNodeId': result.node_id,
             'initialTypeIndex': nextNodeTypeIndex(),
             'showParentContext': showParentContext
         })

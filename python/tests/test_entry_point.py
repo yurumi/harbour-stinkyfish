@@ -30,6 +30,43 @@ def test_note_write_results_are_returned_to_qml(entry_point):
     assert update_result == {'success': True}
 
 
+def test_move_node_after_reorders_created_node_below_sibling(entry_point):
+    first_id = entry_point.create_note(0, 'First', '')['node_id']
+    second_id = entry_point.create_note(0, 'Second', '')['node_id']
+    third_id = entry_point.create_note(0, 'Third', '')['node_id']
+
+    result = entry_point.move_node_after(third_id, first_id)
+
+    assert result == {'success': True, 'changed': True}
+    assert [
+        (node['id'], node['position'], node['title'])
+        for node in entry_point.children_of(0)
+    ] == [
+        (first_id, 0, 'First'),
+        (third_id, 1, 'Third'),
+        (second_id, 2, 'Second'),
+    ]
+
+
+def test_move_node_after_returns_no_change_when_already_adjacent(entry_point):
+    first_id = entry_point.create_note(0, 'First', '')['node_id']
+    second_id = entry_point.create_note(0, 'Second', '')['node_id']
+
+    result = entry_point.move_node_after(second_id, first_id)
+
+    assert result == {'success': True, 'changed': False}
+
+
+def test_move_node_after_rejects_nodes_from_different_parents(entry_point):
+    first_id = entry_point.create_note(0, 'First', '')['node_id']
+    child_id = entry_point.create_note(first_id, 'Child', '')['node_id']
+
+    result = entry_point.move_node_after(child_id, first_id)
+
+    assert result['success'] is False
+    assert 'share the same parent' in result['error']
+
+
 def test_calc_create_and_update_results_are_returned_to_qml(entry_point):
     first_result = entry_point.create_note(0, 'First note', '')
     create_result = entry_point.create_calc(

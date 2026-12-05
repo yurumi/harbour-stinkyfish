@@ -148,6 +148,17 @@ def move_nodes_in_direction(node_ids: List[int], direction: str) -> Dict[str, An
     )
 
 
+def move_node_after(node_id: int, sibling_id: int) -> Dict[str, Any]:
+    """Place a newly created node after a sibling and return the change result."""
+    return _call_with_qml_result(
+        lambda: node_store.move_node_after(
+            _normalize_qml_integer(node_id),
+            _normalize_qml_integer(sibling_id),
+        ),
+        result_key='changed',
+    )
+
+
 def transfer_nodes_to_parent(
     node_ids: List[int],
     destination_parent_id: int,
