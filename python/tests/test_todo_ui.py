@@ -15,12 +15,14 @@ def test_completed_manual_todo_uses_remorse_and_resets_progress_when_canceled():
         'var next = nextManualProgress()'
     )
     assert 'function activateProgressControl()' in todo_source
-    assert 'deleteRemorse.execute(' in todo_source
     assert 'signal deleteRequested()' in todo_source
-    assert 'onCanceled: content.resetProgressAfterCanceledDeletion()' in todo_source
+    assert 'signal deletionCanceled()' in todo_source
+    assert 'onDeletionCanceled: resetProgressAfterCanceledDeletion()' in todo_source
     assert 'appWindow.updateTodo(' in todo_source
     assert 'manualProgress = 0' in todo_source
-    assert 'onDeleteRequested: row.deleteRequested()' in row_source
+    assert 'row.remorseDelete(deleteAction, timeout)' in row_source
+    assert 'remorseItem.canceled.connect(onCanceled)' in row_source
+    assert 'requestedContent.deleteRemorseTimeout' in row_source
 
 
 def test_automatic_todo_shows_marker_and_only_deletes_when_complete():

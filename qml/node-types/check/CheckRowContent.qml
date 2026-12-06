@@ -21,6 +21,7 @@ Column {
     readonly property int deleteRemorseTimeout: 2000
 
     signal deleteRequested()
+    signal deletionCanceled()
     signal refreshRequested()
 
     width: parent ? parent.width : 0
@@ -31,12 +32,7 @@ Column {
             return
         }
         if (deletesOnCompletion) {
-            deleteRemorse.execute(
-                content,
-                qsTr("Deleting"),
-                function() { content.deleteRequested() },
-                content.deleteRemorseTimeout
-            )
+            deleteRequested()
             return
         }
 
@@ -192,9 +188,5 @@ Column {
         wrapMode: Text.Wrap
         font.pixelSize: Theme.fontSizeSmall
         color: Theme.highlightColor
-    }
-
-    RemorseItem {
-        id: deleteRemorse
     }
 }

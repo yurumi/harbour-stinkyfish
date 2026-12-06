@@ -34,6 +34,7 @@ Column {
     readonly property int progressStep: 25
 
     signal deleteRequested()
+    signal deletionCanceled()
     signal refreshRequested()
 
     onNodeDataChanged: manualProgress = null
@@ -53,12 +54,7 @@ Column {
             return
         }
         if (progress >= 1) {
-            deleteRemorse.execute(
-                content,
-                qsTr("Deleting"),
-                function() { content.deleteRequested() },
-                deleteRemorseTimeout
-            )
+            deleteRequested()
             return
         }
         if (isAutomatic) {
@@ -255,8 +251,5 @@ Column {
         color: Theme.highlightColor
     }
 
-    RemorseItem {
-        id: deleteRemorse
-        onCanceled: content.resetProgressAfterCanceledDeletion()
-    }
+    onDeletionCanceled: resetProgressAfterCanceledDeletion()
 }

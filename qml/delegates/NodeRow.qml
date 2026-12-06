@@ -19,8 +19,22 @@ ListItem {
     signal openRequested()
     signal selectionToggleRequested()
     signal selectionModeRequested()
-    signal deleteRequested()
+    signal deleteRequested(int nodeId)
     signal refreshRequested()
+
+    function requestRemorseDelete(onCanceled, timeout) {
+        var requestedNodeId = row.nodeData.id
+        var deleteAction = function() {
+            row.actionError = ""
+            row.deleteRequested(requestedNodeId)
+        }
+        var remorseItem = timeout === undefined
+                ? row.remorseDelete(deleteAction)
+                : row.remorseDelete(deleteAction, timeout)
+        if (onCanceled) {
+            remorseItem.canceled.connect(onCanceled)
+        }
+    }
 
     contentHeight: rowContent.height + Theme.paddingMedium * 2
     opacity: row.isPendingActionNode ? 0.45 : 1.0
@@ -91,15 +105,8 @@ ListItem {
 
         MenuItem {
             text: qsTr("Delete")
-            onClicked: deleteRemorse.execute(row, qsTr("Deleting"), function() {
-                row.actionError = ""
-                row.deleteRequested()
-            })
+            onClicked: row.requestRemorseDelete()
         }
-    }
-
-    RemorseItem {
-        id: deleteRemorse
     }
 
     Rectangle {
@@ -133,7 +140,13 @@ ListItem {
     Connections {
         target: rowContent.item
         ignoreUnknownSignals: true
-        onDeleteRequested: row.deleteRequested()
+        onDeleteRequested: {
+            var requestedContent = rowContent.item
+            row.requestRemorseDelete(
+                        function() { requestedContent.deletionCanceled() },
+                        requestedContent.deleteRemorseTimeout
+                    )
+        }
         onRefreshRequested: row.refreshRequested()
     }
 }

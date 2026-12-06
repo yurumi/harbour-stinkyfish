@@ -178,10 +178,6 @@
 <context>
     <name>CheckRowContent</name>
     <message>
-        <source>Deleting</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>CHECK update failed: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -349,10 +345,6 @@
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Deleting</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -595,10 +587,6 @@
     </message>
     <message>
         <source>Progress update failed: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Deleting</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -8,7 +8,6 @@ Page {
     id: nodePage
 
     property int parentNodeId: -1
-    property var pageNodes: []
     property var selectedNodeIds: []
     property int viewRequestId: 0
     property int metadataRequestId: 0
@@ -21,6 +20,11 @@ Page {
     readonly property bool hasPendingActionDestination:
         appWindow.state === "ACTION_PENDING"
         && appWindow.pendingActionSourceParentId !== parentNodeId
+
+    ListModel {
+        id: pageNodeModel
+        dynamicRoles: true
+    }
 
     RemorsePopup {
         id: pendingActionDeleteRemorse
@@ -51,29 +55,48 @@ Page {
             if (requestId !== viewRequestId || requestedParentId !== parentNodeId) {
                 return
             }
+            syncNodeList(childNodes)
             var isRevealPending = pendingRevealDirection.length > 0
-            var previousContentY = nodeList.contentY
-            // Keep the model instance when returning to an unchanged page.
-            if (JSON.stringify(pageNodes) !== JSON.stringify(childNodes)) {
-                pageNodes = childNodes
-                if (isRevealPending) {
-                    // Replacing the array makes ListView return to the top.
-                    // Restore the previous offset so the move can be revealed
-                    // from where the user was looking.
-                    nodeList.forceLayout()
-                    nodeList.contentY = previousContentY
-                }
-            }
             if (isRevealPending) {
                 scheduleSelectionReveal()
             }
         })
     }
 
+    function modelIndexForNodeId(nodeId) {
+        for (var index = 0; index < pageNodeModel.count; index++) {
+            if (pageNodeModel.get(index).nodeData.id === nodeId) {
+                return index
+            }
+        }
+        return -1
+    }
+
+    function syncNodeList(childNodes) {
+        for (var targetIndex = 0; targetIndex < childNodes.length; targetIndex++) {
+            var node = childNodes[targetIndex]
+            var currentIndex = modelIndexForNodeId(node.id)
+            if (currentIndex === -1) {
+                pageNodeModel.insert(targetIndex, { "nodeData": node })
+            } else {
+                if (currentIndex !== targetIndex) {
+                    pageNodeModel.move(currentIndex, targetIndex, 1)
+                }
+                if (JSON.stringify(pageNodeModel.get(targetIndex).nodeData)
+                        !== JSON.stringify(node)) {
+                    pageNodeModel.setProperty(targetIndex, "nodeData", node)
+                }
+            }
+        }
+        while (pageNodeModel.count > childNodes.length) {
+            pageNodeModel.remove(pageNodeModel.count - 1)
+        }
+    }
+
     function selectedNodeIndexes() {
         var indexes = []
-        for (var index = 0; index < pageNodes.length; index++) {
-            if (selectedNodeIds.indexOf(pageNodes[index].id) !== -1) {
+        for (var index = 0; index < pageNodeModel.count; index++) {
+            if (selectedNodeIds.indexOf(pageNodeModel.get(index).nodeData.id) !== -1) {
                 indexes.push(index)
             }
         }
@@ -183,19 +206,14 @@ Page {
         if (selectedNodeIds.length === 0) {
             return false
         }
-        var selectedIndexes = []
-        for (var index = 0; index < pageNodes.length; index++) {
-            if (selectedNodeIds.indexOf(pageNodes[index].id) !== -1) {
-                selectedIndexes.push(index)
-            }
-        }
+        var selectedIndexes = selectedNodeIndexes()
         if (selectedIndexes.length === 0) {
             return false
         }
         if (direction === "up" || direction === "top") {
             return selectedIndexes[0] > 0
         }
-        return selectedIndexes[selectedIndexes.length - 1] < pageNodes.length - 1
+        return selectedIndexes[selectedIndexes.length - 1] < pageNodeModel.count - 1
     }
 
     function moveSelectedNodes(direction) {
@@ -215,8 +233,8 @@ Page {
     function beginPendingActions() {
         clearSelectionReveal()
         var selectedIds = []
-        for (var index = 0; index < pageNodes.length; index++) {
-            var nodeId = pageNodes[index].id
+        for (var index = 0; index < pageNodeModel.count; index++) {
+            var nodeId = pageNodeModel.get(index).nodeData.id
             if (selectedNodeIds.indexOf(nodeId) !== -1) {
                 selectedIds.push(nodeId)
             }
@@ -333,7 +351,7 @@ Page {
         anchors.bottom: parent.bottom
         anchors.topMargin: 0
         anchors.bottomMargin: 0
-        model: nodePage.pageNodes
+        model: pageNodeModel
         spacing: Theme.paddingMedium
         clip: true
 
@@ -389,7 +407,7 @@ Page {
 
         delegate: NodeRow {
             width: nodeList.width
-            nodeData: modelData
+            nodeData: model.nodeData
             parentTitle: nodePage.parentTitle
             selectionMode: appWindow.state === "SELECT"
             actionPendingMode: appWindow.state === "ACTION_PENDING"
@@ -404,7 +422,7 @@ Page {
                 }, PageStackAction.Immediate)
             }
             onDeleteRequested: {
-                var result = appWindow.deleteNodes(nodeData.id)
+                var result = appWindow.deleteNodes(nodeId)
                 if (result && result.success === true) {
                     nodePage.refreshView()
                 } else {
